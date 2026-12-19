@@ -1547,18 +1547,18 @@ function menuHTML(){
    on. Swap the two ids in when the playlist links arrive. */
 const LISTEN = [
   { key:'quran',   id:'', title:'Quran',    sub:'Recitation' },
-  { key:'nasheed', id:'', title:'Nasheeds', sub:'Nasheeds only' }
+  { key:'nasheed', id:'', title:'Nasheeds', sub:'Voice only' }
 ];
 const LISTEN_NOTE = 'التطبيق بيشغّل قرآن وأناشيد فقط، لأن الموسيقى حرام.';
 const playlistReady = p => /^[A-Za-z0-9]{22}$/.test(p.id || '');
 
 function listenHTML(){
-  const note = `<div style="direction:rtl;text-align:right;font-size:16px;line-height:1.9;
+  const note = `<div style="direction:rtl;text-align:right;font-size:17px;line-height:2;
     font-weight:700;color:var(--label);background:var(--surface);border-radius:var(--radius-group);
     padding:14px 16px;margin:6px 0 0">${LISTEN_NOTE}</div>`;
   if (!S.listen) return note +
     `<div class="sec">Off</div>
-     <div class="sub" style="margin:0 4px 14px;text-align:right">Nothing loads until you turn it on.</div>
+     <div class="sub" style="margin:0 4px 14px">Nothing loads until you turn it on.</div>
      <button class="btn primary block" data-act="listenon">Turn on</button>
      <div class="formula">Two playlists, nothing else. No search, no browse, no radio.</div>`;
   const card = p => {
