@@ -1841,7 +1841,8 @@ const LISTEN = [
   { key:'nasheed', id:'', title:'Nasheeds', sub:'Voice only' }
 ];
 const LISTEN_NOTE = 'التطبيق بيشغّل قرآن وأناشيد فقط، لأن الموسيقى حرام.';
-const playlistReady = p => /^[A-Za-z0-9]{22}$/.test(p.id || '');
+/* a YouTube playlist id: PL…, UU…, OL… — the sheet embeds a playlist, never a single video */
+const playlistReady = p => /^(PL|UU|OL|FL)[A-Za-z0-9_-]{10,}$/.test(p.id || '');
 
 function listenHTML(){
   const note = `<div style="direction:rtl;text-align:right;font-size:17px;line-height:2;
@@ -1854,11 +1855,13 @@ function listenHTML(){
      <div class="formula">Two playlists, nothing else. No search, no browse, no radio.</div>`;
   const card = p => {
     const body = playlistReady(p)
-      ? `<iframe src="https://open.spotify.com/embed/playlist/${p.id}?utm_source=generator"
-           width="100%" height="152" frameborder="0" loading="lazy"
-           allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-           style="border:0;border-radius:10px;display:block"></iframe>`
-      : `<div style="height:152px;border-radius:10px;border:1px dashed var(--sep);
+      ? `<iframe src="https://www.youtube-nocookie.com/embed/videoseries?list=${p.id}&rel=0&modestbranding=1"
+           width="100%" height="215" frameborder="0" loading="lazy"
+           title="${p.title}"
+           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+           referrerpolicy="strict-origin-when-cross-origin"
+           style="border:0;border-radius:12px;display:block;background:#000"></iframe>`
+      : `<div style="height:215px;border-radius:12px;border:1px dashed var(--sep);
            display:flex;align-items:center;justify-content:center;color:var(--label-3);font-size:13px">Not linked yet</div>`;
     return `<div style="padding:14px">
       <div class="nm" style="font-size:16px;font-weight:700;letter-spacing:-.01em">${p.title}</div>
