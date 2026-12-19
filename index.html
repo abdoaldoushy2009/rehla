@@ -417,6 +417,8 @@
  .notice{font-size:13px;color:var(--label-2);background:var(--fill-1);
     border-radius:12px;padding:11px 13px;margin-top:12px;line-height:1.4}
 
+  .crewcols .colA,.crewcols .colB{min-width:0}
+
   /* ---------- desktop: globe left, chrome beside it ---------- */
   @media (min-width:900px){
     #globe{width:calc(100% - 420px)}
@@ -431,6 +433,13 @@
       width:560px;height:min(78vh,760px);border-radius:20px;max-width:none}
     @keyframes up{from{transform:translateY(calc(-50% + 24px));opacity:.4}to{transform:translateY(-50%);opacity:1}}
     .sheet .body{animation:up .3s cubic-bezier(.32,.72,0,1)}
+    /* crew sheet: two columns so names, add row and totals all fit a short laptop window */
+    .sheet[data-kind="crew"] .content{padding:0 18px 16px}
+    .sheet[data-kind="crew"] .notice{margin-top:0;margin-bottom:2px}
+    .crewcols{display:grid;grid-template-columns:1fr 1fr;gap:0 22px;align-items:start}
+    .crewcols .colB .sec:first-child{margin-top:8px}
+    .crewrow{padding:9px 12px}
+    .sheet[data-kind="crew"] .sec{margin:14px 4px 7px}
   }
 </style>
 </head>
@@ -464,6 +473,6 @@
 <div class="toast" id="toast"></div>
 
 <script src="world.js?v=5"></script>
-<script type="module" src="app.js?v=56"></script>
+<script type="module" src="app.js?v=57"></script>
 </body>
 </html>
