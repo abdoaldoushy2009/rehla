@@ -289,7 +289,7 @@ canvas.addEventListener('pointermove', e => {
   if (pointers.size === 2 && pinchStart){
     const [a,b] = [...pointers.values()];
     const d = Math.hypot(a.x-b.x, a.y-b.y);
-    camera.position.z = clamp(zoomStart * (pinchStart / Math.max(20, d)), 2.0, 4.4);
+    camera.position.z = clamp(zoomStart * (pinchStart / Math.max(20, d)), baseZ*0.55, baseZ*1.8);
     return;
   }
   if (!dragging) return;
@@ -312,7 +312,7 @@ canvas.addEventListener('pointerup', e => {
 canvas.addEventListener('pointercancel', () => { pointers.clear(); dragging = false; pinchStart = 0; });
 canvas.addEventListener('wheel', e => {
   e.preventDefault();
-  camera.position.z = clamp(camera.position.z + e.deltaY * 0.0016, 2.0, 4.4);
+  camera.position.z = clamp(camera.position.z + e.deltaY * 0.004, baseZ*0.55, baseZ*1.8);
 }, {passive:false});
 
 /* ============ render loop ============ */
@@ -331,13 +331,22 @@ function animate(t){
   renderer.render(scene, camera);
   tickTimer();
 }
+let baseZ = 6;
 function resize(){
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  const narrow = w < 620;
-  camera.position.z = narrow ? 3.15 : 3.0;
-  camera.fov = narrow ? 40 : 34;
+  camera.fov = 38;
+  camera.updateProjectionMatrix();
+  const panelH = Math.min(320, h * 0.4), headH = 72;
+  const D = Math.min(w * 0.88, Math.max(180, (h - panelH - headH) * 0.96));
+  const half = camera.fov * Math.PI / 360;
+  const tanA = (D / 2) / (h / 2) * Math.tan(half);
+  baseZ = 1 / Math.sin(Math.atan(tanA));
+  camera.position.z = baseZ;
+  const centerY = headH + (h - panelH - headH) / 2;
+  const offsetPx = h / 2 - centerY;
+  world.position.y = offsetPx * (2 * Math.tan(half) * baseZ) / h;
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize);
