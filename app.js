@@ -2034,6 +2034,16 @@ function mergeProgress(local, remote){
     landed[k] = y ? {at: Math.min(x.at || 0, y.at || 0), mins: Math.max(x.mins || 0, y.mins || 0),
       km: y.km || x.km, sub: y.sub || x.sub, mid: y.mid || x.mid} : x;
   }
+  /* the profile merges field by field: a device that has never had a photo must
+     take the photo from the account, not overwrite it with an empty one */
+  const pa = a.profile || {}, pb = b.profile || {};
+  out.profile = {
+    name:   pa.name   || pb.name   || '',
+    desc:   pa.desc   || pb.desc   || '',
+    photo:  pa.photo  || pb.photo  || '',
+    locale: pa.locale || pb.locale || '',
+    given:  pa.given  || pb.given  || ''
+  };
   out.landed = landed;
   out.reach = Math.max(a.reach || 0, b.reach || 0);
   out.streak = Math.max(a.streak || 0, b.streak || 0);
@@ -2254,19 +2264,26 @@ function profilePhoto(){ return (S.profile && S.profile.photo) || ''; }
 
 /* The default avatar is a deliberate mark: his initial in the accent, or the
    plane when there is no name yet. Never an empty grey circle. */
-function avatarHTML(size){
-  size = size || 84;
-  const nm = profileName().trim(), photo = profilePhoto();
-  const ring = `width:${size}px;height:${size}px;border-radius:50%;overflow:hidden;flex:none;
-    display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 .5px var(--sep);`;
-  if (photo) return `<div style="${ring}background:var(--surface-2)">
-    <img src="${photo}" alt="" style="width:100%;height:100%;object-fit:cover;display:block"></div>`;
-  const inner = nm
+function fallbackInner(size, nm){
+  return nm
     ? `<span style="font-size:${Math.round(size*0.40)}px;font-weight:800;color:var(--on-accent);
         letter-spacing:-.03em;line-height:1">${nm.charAt(0).toUpperCase()}</span>`
     : `<svg width="${Math.round(size*0.42)}" height="${Math.round(size*0.42)}" viewBox="0 0 24 24"
         fill="none" stroke="var(--on-accent)" stroke-width="1.8" stroke-linejoin="round"
         stroke-linecap="round"><path d="M21 3 3 10.5l7 3 3 7L21 3Z"/></svg>`;
+}
+function avatarHTML(size){
+  size = size || 84;
+  const nm = profileName().trim(), photo = profilePhoto();
+  const ring = `width:${size}px;height:${size}px;border-radius:50%;overflow:hidden;flex:none;
+    display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 .5px var(--sep);`;
+  if (photo) return `<div style="${ring}background:var(--surface-2);position:relative">
+    <img src="${photo}" alt="" referrerpolicy="no-referrer" loading="lazy"
+      onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"
+      style="width:100%;height:100%;object-fit:cover;display:block">
+    <div style="display:none;position:absolute;inset:0;align-items:center;justify-content:center;
+      background:linear-gradient(180deg,var(--accent-lt) 0%,var(--accent) 100%)">${fallbackInner(size, nm)}</div></div>`;
+  const inner = fallbackInner(size, nm);
   return `<div style="${ring}background:linear-gradient(180deg,var(--accent-lt) 0%,var(--accent) 100%)">${inner}</div>`;
 }
 
