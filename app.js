@@ -1589,7 +1589,7 @@ function listenHTML(){
 /* No account, no entry. Everything behind this stays hidden and unusable until
    a user is signed in; progress already on this device is merged into the
    account by adoptAccount, never replaced. */
-const GATE = { busy: false };
+const GATE = { busy: false, mode: 'signin' };
 
 function gateEl(){ return document.getElementById('gate'); }
 function gateNote(text, kind){
@@ -1614,6 +1614,32 @@ function showGate(){
   gateBusy(false);
   gateNote('');
 }
+/* the sign-in screen has two modes on one form: log in, or create an account */
+function setGateMode(mode){
+  GATE.mode = mode === 'signup' ? 'signup' : 'signin';
+  const g = gateEl(); if (!g) return;
+  for (const b of g.querySelectorAll('[data-g="mode"]')){
+    const on = b.dataset.mode === GATE.mode;
+    b.classList.toggle('is-on', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  }
+  const t = document.getElementById('gTitle'), sub = document.getElementById('gSub');
+  const primary = document.getElementById('gPrimary');
+  const pass = document.getElementById('gPass');
+  if (GATE.mode === 'signup'){
+    if (t) t.textContent = 'Create your account';
+    if (sub) sub.textContent = 'Your flights, streak and passport, on every device.';
+    if (primary){ primary.textContent = 'Create account'; primary.dataset.g = 'signup'; }
+    if (pass) pass.autocomplete = 'new-password';
+  } else {
+    if (t) t.textContent = 'Welcome back';
+    if (sub) sub.textContent = 'Sign in and your flights come with you.';
+    if (primary){ primary.textContent = 'Log in'; primary.dataset.g = 'signin'; }
+    if (pass) pass.autocomplete = 'current-password';
+  }
+  gateNote('');
+}
+
 function hideGate(){
   const g = gateEl();
   if (!g) return;
@@ -1682,14 +1708,17 @@ async function gateAction(kind){
 
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-g]');
-  if (b){ e.preventDefault(); gateAction(b.dataset.g); }
+  if (!b) return;
+  e.preventDefault();
+  if (b.dataset.g === 'mode'){ setGateMode(b.dataset.mode); return; }
+  gateAction(b.dataset.g);
 });
 document.addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
   const t = e.target;
   if (!t || !t.id || (t.id !== 'gEmail' && t.id !== 'gPass')) return;
   e.preventDefault();
-  gateAction('signin');
+  gateAction(GATE.mode === 'signup' ? 'signup' : 'signin');
 });
 
 /* the gate goes up before anything else paints, in a neutral state until the
