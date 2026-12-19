@@ -1611,6 +1611,8 @@ function showGate(){
   if (!g) return;
   g.classList.add('open');
   document.body.classList.add('gated');
+  gateBusy(false);
+  gateNote('');
 }
 function hideGate(){
   const g = gateEl();
