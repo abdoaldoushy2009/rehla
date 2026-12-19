@@ -2222,7 +2222,9 @@ render();
 requestAnimationFrame(animate);
 // accounts are loaded lazily so a blocked CDN can never stop the app from flying
 loadAuth().then(m => { m.init(); m.onUser(u => {
-    if (!u){ gateBusy(false); gateNote(''); }          // no session: the form is live
+    /* a null here can just mean "not restored yet", so give the session a moment
+       before offering the form to someone who is already signed in */
+    if (!u) setTimeout(() => { if (!ACCOUNT.user){ gateBusy(false); gateNote(''); } }, 1400);
     adoptAccount(u).then(() => { if (ACCOUNT.user) hideGate(); });
   }); })
   .catch(e => gateNote('Could not reach the sign-in service. Check the connection and reload.', 'bad'));
