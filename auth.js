@@ -6,7 +6,8 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword,
          createUserWithEmailAndPassword, onAuthStateChanged, signOut,
-         sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
+         sendPasswordResetEmail, setPersistence,
+         browserLocalPersistence } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import { getStorage, ref as storageRef, uploadString, getDownloadURL,
          deleteObject } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-storage.js';
@@ -37,6 +38,9 @@ export function init(){
   if (app) return;
   app = initializeApp(CFG);
   auth = getAuth(app);
+  /* keep the session on the device: close the tab, close the browser, come back
+     and he is still signed in. Local, not per-tab. */
+  setPersistence(auth, browserLocalPersistence).catch(() => {});
   db = getFirestore(app);
   storage = getStorage(app);
   onAuthStateChanged(auth, u => {

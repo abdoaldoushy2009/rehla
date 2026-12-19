@@ -2685,6 +2685,9 @@ loadAuth().then(m => { m.init(); m.onUser(u => {
     /* only offer the form once the auth layer has really answered, so a signed-in
        person never sees it while their session is still being restored */
     m.onReady(x => { if (!x && !ACCOUNT.user){ gateBusy(false); gateNote(''); } });
+    /* a restored session is enough to let him in: the record can fill in behind
+       him, he should never wait on a round-trip to be recognised */
+    if (u) hideGate();
     adoptAccount(u).then(() => { if (ACCOUNT.user) hideGate(); });
   }); })
   .catch(e => gateNote('Could not reach the sign-in service. Check the connection and reload.', 'bad'));
