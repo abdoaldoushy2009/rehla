@@ -62,6 +62,63 @@ function shareFacts(){
   return { hours: c.hours, level: c.level, bestStreak: c.bestStreak, landed, flights,
            reach: Math.round(S.reach || 0) };
 }
+/* space, stars and the planet itself, drawn from the same country shapes the
+   globe uses, so the card is the app's world and not a stock picture */
+function drawStars(g, W, H){
+  let seed = 20261220;
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+  g.fillStyle = '#ffffff';
+  for (let i = 0; i < 460; i++){
+    const x = rnd() * W, y = rnd() * H, r = rnd() * 1.5 + 0.35, a = rnd() * 0.7 + 0.15;
+    g.globalAlpha = a;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+  g.globalAlpha = 1;
+}
+function drawPlanet(g, cx, cy, R, rotLon, rotLat){
+  const d2r = Math.PI / 180, p0 = rotLat * d2r, l0 = rotLon * d2r;
+  const proj = (lon, lat) => {
+    const l = lon * d2r - l0, p = lat * d2r;
+    const cosP = Math.cos(p), sinP = Math.sin(p);
+    const x = cosP * Math.sin(l);
+    const y = Math.cos(p0) * sinP - Math.sin(p0) * cosP * Math.cos(l);
+    const z = Math.sin(p0) * sinP + Math.cos(p0) * cosP * Math.cos(l);
+    return [cx + R * x, cy - R * y, z];
+  };
+  const atm = g.createRadialGradient(cx, cy, R * 0.95, cx, cy, R * 1.20);
+  atm.addColorStop(0, 'rgba(110,170,255,.40)'); atm.addColorStop(1, 'rgba(110,170,255,0)');
+  g.fillStyle = atm; g.beginPath(); g.arc(cx, cy, R * 1.20, 0, Math.PI * 2); g.fill();
+
+  const oc = g.createRadialGradient(cx - R * 0.35, cy - R * 0.40, R * 0.05, cx, cy, R * 1.05);
+  oc.addColorStop(0, '#4a9be4'); oc.addColorStop(0.55, '#2568ad'); oc.addColorStop(1, '#0b2a4d');
+  g.fillStyle = oc; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
+
+  g.save();
+  g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.clip();
+  g.fillStyle = 'rgba(104,150,114,.97)';
+  for (const c of C){
+    for (let raw of (c.g || [])){
+      /* world.js stores each country's outline as a ring of lon,lat numbers,
+         sometimes wrapped one array deeper */
+      while (Array.isArray(raw) && raw.length === 1 && Array.isArray(raw[0])) raw = raw[0];
+      const ring = Array.isArray(raw) ? (Array.isArray(raw[0]) ? raw[0] : raw) : null;
+      if (!ring || ring.length < 6) continue;
+      g.beginPath();
+      let started = false;
+      for (let i = 0; i + 1 < ring.length; i += 2){
+        const pt = proj(ring[i], ring[i + 1]);
+        if (pt[2] < 0){ started = false; continue; }
+        if (!started){ g.moveTo(pt[0], pt[1]); started = true; } else g.lineTo(pt[0], pt[1]);
+      }
+      g.fill();
+    }
+  }
+  /* night side: the planet turns away from the light */
+  const sh = g.createRadialGradient(cx - R * 0.45, cy - R * 0.45, R * 0.15, cx, cy, R * 1.12);
+  sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(2,6,14,.38)');
+  g.fillStyle = sh; g.fillRect(cx - R, cy - R, R * 2, R * 2);
+  g.restore();
+}
 function drawShareCard(){
   const size = SHARE_SIZES[SHARE_PICK] || SHARE_SIZES['li-post'];
   const W = size.w, H = size.h;
@@ -73,32 +130,46 @@ function drawShareCard(){
   const m = Math.round(W * 0.075);
   const tall = H / W > 1.2;
 
-  g.fillStyle = '#05070c'; g.fillRect(0, 0, W, H);
-  /* one long arc, the flight path, with a lit plane at its end */
-  g.strokeStyle = 'rgba(120,180,255,.22)'; g.lineWidth = Math.max(2, W / 600);
+  /* space */
+  const bg = g.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#04060d'); bg.addColorStop(0.55, '#070c18'); bg.addColorStop(1, '#0a1224');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  drawStars(g, W, H);
+  const R = tall ? W * 0.66 : W * 0.50;
+  drawPlanet(g, W * (tall ? 0.86 : 0.84), H * (tall ? 0.64 : 0.60), R, 22, 24);
+
+  /* scrims: the numbers sit on top of the planet and must stay readable */
+  const sc = g.createLinearGradient(0, 0, W * 0.70, 0);
+  sc.addColorStop(0, 'rgba(4,6,12,.95)'); sc.addColorStop(0.50, 'rgba(4,6,12,.72)'); sc.addColorStop(1, 'rgba(4,6,12,0)');
+  g.fillStyle = sc; g.fillRect(0, 0, W, H);
+  const sb = g.createLinearGradient(0, H * 0.48, 0, H);
+  sb.addColorStop(0, 'rgba(4,6,12,0)'); sb.addColorStop(1, 'rgba(4,6,12,.88)');
+  g.fillStyle = sb; g.fillRect(0, H * 0.48, W, H * 0.52);
+
+  /* the flight path, arcing across the sky */
+  g.strokeStyle = 'rgba(150,195,255,.30)'; g.lineWidth = Math.max(2, W / 640);
   g.beginPath(); g.moveTo(-W * 0.04, H * 0.80); g.bezierCurveTo(W * 0.30, H * 0.60, W * 0.66, H * 0.42, W * 1.04, H * 0.18); g.stroke();
-  g.strokeStyle = 'rgba(120,180,255,.09)';
-  g.beginPath(); g.moveTo(-W * 0.04, H * 0.92); g.bezierCurveTo(W * 0.32, H * 0.78, W * 0.70, H * 0.66, W * 1.04, H * 0.46); g.stroke();
-  g.fillStyle = '#7ab6ff';
-  g.beginPath(); g.arc(W * 0.87, H * 0.27, Math.max(6, W / 160), 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#9cc7ff';
+  g.beginPath(); g.arc(W * 0.90, H * 0.235, Math.max(5, W / 190), 0, Math.PI * 2); g.fill();
 
   /* wordmark */
-  g.fillStyle = 'rgba(255,255,255,.55)'; g.font = F(600, W * 0.019);
+  g.fillStyle = 'rgba(255,255,255,.62)'; g.font = F(600, W * 0.019);
   if ('letterSpacing' in g) g.letterSpacing = Math.round(W * 0.005) + 'px';
   g.fillText('REHLA', m, m + W * 0.01);
   if ('letterSpacing' in g) g.letterSpacing = '0px';
 
-  /* the number that matters */
-  const bigY = tall ? H * 0.40 : H * 0.46;
+  /* the number that matters: a soft shadow keeps every label legible over the planet */
+  g.shadowColor = 'rgba(0,0,0,.60)'; g.shadowBlur = W * 0.014;
+  const bigY = tall ? H * 0.36 : H * 0.42;
   const bigSize = tall ? W * 0.30 : W * 0.22;
   g.fillStyle = '#ffffff'; g.font = F(800, bigSize);
   const num = String(f.hours);
   g.fillText(num, m - W * 0.006, bigY);
   const wNum = g.measureText(num).width;
-  g.fillStyle = 'rgba(255,255,255,.55)'; g.font = F(600, bigSize * 0.17);
+  g.fillStyle = 'rgba(255,255,255,.72)'; g.font = F(600, bigSize * 0.17);
   g.fillText('hours', m + wNum + W * 0.015, bigY);
 
-  g.fillStyle = 'rgba(255,255,255,.72)'; g.font = F(500, W * 0.028);
+  g.fillStyle = 'rgba(255,255,255,.78)'; g.font = F(500, W * 0.028);
   g.fillText('studied in the air', m, bigY + W * 0.055);
 
   /* three real numbers */
@@ -107,18 +178,19 @@ function drawShareCard(){
     [String(f.bestStreak), 'day streak'],
     ['Lv ' + f.level, 'level']
   ];
-  const rowY = tall ? H * 0.60 : H * 0.74;
+  const rowY = tall ? H * 0.845 : H * 0.845;
   const step = (W - m * 2) / 3;
   row.forEach(([big, small], i) => {
     const x = m + step * i;
     g.fillStyle = '#ffffff'; g.font = F(700, W * 0.045);
     g.fillText(big, x, rowY);
-    g.fillStyle = 'rgba(255,255,255,.50)'; g.font = F(500, W * 0.020);
+    g.fillStyle = 'rgba(255,255,255,.55)'; g.font = F(500, W * 0.020);
     g.fillText(small, x, rowY + W * 0.032);
   });
 
-  g.fillStyle = 'rgba(255,255,255,.34)'; g.font = F(500, W * 0.019);
-  g.fillText('abdoaldoushy2009.github.io/rehla', m, H - m);
+  g.fillStyle = 'rgba(255,255,255,.40)'; g.font = F(500, W * 0.019);
+  g.fillText('abdoaldoushy2009.github.io/rehla', m, H - m * 0.55);
+  g.shadowColor = 'transparent'; g.shadowBlur = 0;
   return c;
 }
 async function buildShare(){
