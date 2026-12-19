@@ -2214,6 +2214,14 @@ document.addEventListener('click', e => {
   }
 });
 $('btnMenu').addEventListener('click', () => openSheet('menu'));
+/* the top capsule: the mark goes home, each link opens its section */
+for (const b of document.querySelectorAll('[data-nav]')){
+  b.addEventListener('click', () => {
+    const t = b.dataset.nav;
+    if (t === 'home'){ if (sheet.classList.contains('open')) closeSheet(); return; }
+    openSheet(t);
+  });
+}
 
 /* ============ themes ============ */
 const THEMES = [['glass','Glass'],['dark','Dark'],['light','Light']];
