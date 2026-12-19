@@ -323,6 +323,7 @@
   .sheet .content .ltitle{font-size:34px;font-weight:800;letter-spacing:-.03em;line-height:1.08;
     margin:6px 4px 18px}
   .sheet .content{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 16px 40px}
+  .sheet[data-kind="account"] .content{padding-bottom:18px}
 
   .list{display:flex;flex-direction:column;background:var(--surface);border-radius:var(--radius-group);overflow:hidden}
   .item{display:flex;align-items:center;gap:12px;padding:11px 14px;min-height:56px;background:transparent;
@@ -623,8 +624,16 @@
     /* account: a real wide layout, not a phone column on a monitor */
     .sheet[data-kind="account"] .content{padding:0 max(28px, calc((100% - 1060px) / 2)) 56px}
     .sheet[data-kind="account"] header.bar{max-width:1060px}
-    .pf-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 44px;align-items:start}
-    .pf-grid .colB .sec:first-child{margin-top:22px}
+    /* one sequence, folded in half: the divider makes it read as a single list */
+    .pf-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+    .pf-grid .colA{padding-right:44px}
+    .pf-grid .colB{border-left:1px solid var(--sep);padding-left:44px}
+    .pf-grid .colB .sec:first-child{margin-top:18px}
+    /* the whole sheet fits a short laptop window without scrolling */
+    .sheet[data-kind="account"] .sec{margin:18px 4px 8px}
+    .sheet[data-kind="account"] .pf-card{padding:13px 16px}
+    .sheet[data-kind="account"] .stats3 b{font-size:26px}
+    .sheet[data-kind="account"] .pf-head{margin:14px 0 2px}
     .pf-head{margin-top:18px}
   }
 
@@ -825,6 +834,6 @@
 <div class="toast" id="toast"></div>
 
 <script src="world.js?v=6"></script>
-<script type="module" src="app.js?v=107"></script>
+<script type="module" src="app.js?v=108"></script>
 </body>
 </html>

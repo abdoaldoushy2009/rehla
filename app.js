@@ -840,17 +840,24 @@ function resize(){
   camera.updateProjectionMatrix();
   const wide = window.matchMedia('(min-width:900px)').matches;
   const flying = !!S.active;
-  const panelH = wide ? 0 : Math.min(h * 0.58, flying ? h * 0.56 : 300), headH = wide ? 0 : 54;
+  /* a phone on its side lays the card beside the globe, so the globe keeps the full height */
+  const short = h <= 560 && w > h;
+  const panelH = (wide || short) ? 0 : Math.min(h * 0.58, flying ? h * 0.56 : 300);
+  const headH = (wide || short) ? 0 : 54;
   const cw = w;
-  /* the halo is drawn on a shell 1.22x the globe's radius, so the globe is
-     sized to leave that margin inside the canvas: the halo never clips */
+  /* the halo is a shell 1.22x the globe's radius: the globe is sized so that
+     shell still fits the band it is centred in, so the halo never clips */
   const HALO = 1.22;
-  const D = Math.min(cw * (wide ? 0.78 : 0.80), Math.max(200, h * (wide ? 0.80 : (flying ? 0.44 : 0.58)))) / HALO * 1.0;
+  const bandTop = headH, bandBot = h - panelH, bandH = Math.max(120, bandBot - bandTop);
+  /* a tall narrow screen has the air to fill: let the globe take more of the band there */
+  const D = Math.min(cw * 0.92, bandH * (h > w ? 0.96 : 0.90)) / HALO;
   const half = camera.fov * Math.PI / 360;
   const tanA = (D / 2) / (h / 2) * Math.tan(half);
   baseZ = 1 / Math.sin(Math.atan(tanA));
   camera.position.z = baseZ;
-  const centerY = wide ? h * 0.5 : headH + (h - panelH - headH) * 0.47;
+  const rHalo = D * HALO / 2;
+  const wantY = wide ? h * 0.5 : bandTop + bandH * 0.5;
+  const centerY = Math.min(Math.max(wantY, rHalo + 2), Math.max(rHalo + 2, h - rHalo - 2));
   const offsetPx = h / 2 - centerY;
   world.position.y = offsetPx * (2 * Math.tan(half) * baseZ) / h;
   camera.updateProjectionMatrix();
@@ -2143,14 +2150,7 @@ function accountHTML(){
       <button class="btn primary sm" data-act="saveDesc">Save</button></div>
   </div>
 
-  <div class="sec">Countries finished <span class="sec-note">${done.length}</span></div>
-  <div class="pf-card">
-    ${done.length ? `<div class="chips">${done.map(doneChip).join('')}</div>`
-      : '<div class="pf-note">No stamps yet. Finish a flight and the first country lands here.</div>'}
-  </div>
 
-  </div>
-  <div class="colB">
   <div class="sec">Your numbers</div>
   <div class="stats3">
     <div><b>${done.length}</b><span>countries</span></div>
@@ -2163,6 +2163,13 @@ function accountHTML(){
     <div><b>${S.bestStreak || 0}</b><span>best streak</span></div>
   </div>
 
+  </div>
+  <div class="colB">
+  <div class="sec">Countries finished <span class="sec-note">${done.length}</span></div>
+  <div class="pf-card">
+    ${done.length ? `<div class="chips">${done.map(doneChip).join('')}</div>`
+      : '<div class="pf-note">No stamps yet. Finish a flight and the first country lands here.</div>'}
+  </div>
   <div class="sec">Hope to go <span class="sec-note">${hope.length ? hope.length : ''}</span></div>
   <div class="pf-card">
     <div class="pf-note">Places you want to reach. They stay out of your passport until you fly them.</div>
