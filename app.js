@@ -19,7 +19,7 @@ const SUBJECT_COLORS = {
 };
 const subjColor = n => SUBJECT_COLORS[n] || '#0a84ff';
 const fresh = () => ({home:{...HOME0}, landed:{}, reach:BASE_REACH, flights:0, sessions:[], partial:{}, subject:'General',
-                      daily:null, active:null, streak:0, lastDay:null, bestStreak:0, profile:{name:''}, exam:false, crew:null, start:null, goal:0, listMax:0});
+                      daily:null, active:null, streak:0, lastDay:null, bestStreak:0, profile:{name:''}, exam:false, crew:null, start:null, goal:0, listMax:0, listen:false});
 let S = (()=>{ try{ const r = localStorage.getItem(STORE); return r ? Object.assign(fresh(), JSON.parse(r)) : fresh(); }catch(e){ return fresh(); } })();
 if (S.home && Math.abs(S.home.lat - HOME0.lat) < 0.01 && Math.abs(S.home.lon - HOME0.lon) < 0.01) S.home = {...HOME0};
 const save = ()=>{ try{ localStorage.setItem(STORE, JSON.stringify(S)); }catch(e){} };
@@ -1157,6 +1157,7 @@ function openSheet(kind){
   if (kind === 'crew')      sheetTitle.textContent = 'Crew';
   if (kind === 'menu')      sheetTitle.textContent = 'Menu';
   if (kind === 'account')   sheetTitle.textContent = 'Account';
+  if (kind === 'listen')    sheetTitle.textContent = 'Listen';
   sheet.dataset.kind = kind;
   sheetContent.innerHTML = kind === 'countries' ? listHTML()
     : kind === 'passport' ? passportHTML()
@@ -1166,9 +1167,11 @@ function openSheet(kind){
     : kind === 'crew' ? crewHTML()
     : kind === 'profile' ? profileHTML()
     : kind === 'account' ? accountHTML()
+    : kind === 'listen' ? listenHTML()
     : menuHTML();
   sheet.classList.add('open');
   sheetContent.scrollTop = 0;
+  if (kind === 'profile') wireProfilePhoto();
   if (kind === 'journey'){
     /* put the current stop in the middle of the sheet, with room above and below */
     requestAnimationFrame(() => {
@@ -1518,6 +1521,8 @@ function menuHTML(){
       <div class="meta">Days, subjects and your best time of day</div></div></div>
     <div class="item" data-act="crew"><div class="grow"><div class="nm">Crew</div>
       <div class="meta">Fly together on this device</div></div><span class="tag">${crewList().length}</span></div>
+    <div class="item" data-act="listen"><div class="grow"><div class="nm">Listen</div>
+      <div class="meta">Quran and nasheeds while you fly</div></div><span class="tag">${S.listen ? 'on' : 'off'}</span></div>
     <div class="item" data-act="list"><div class="grow"><div class="nm">All countries</div>
       <div class="meta">${C.length} countries · distance and flight time</div></div></div>
     <div class="item" data-act="startinfo"><div class="grow"><div class="nm">Start</div>
@@ -1536,10 +1541,48 @@ function menuHTML(){
 
 
 
+/* ============ listen: two playlists, nothing else ============ */
+/* Fixed pair of playlists, both from Abdo's own Spotify account. No search, no
+   browse, no radio, no link out to Spotify, and nothing loads until he turns it
+   on. Swap the two ids in when the playlist links arrive. */
+const LISTEN = [
+  { key:'quran',   id:'', title:'Quran',    sub:'Recitation' },
+  { key:'nasheed', id:'', title:'Nasheeds', sub:'Nasheeds only' }
+];
+const LISTEN_NOTE = 'التطبيق بيشغّل قرآن وأناشيد فقط، لأن الموسيقى حرام.';
+const playlistReady = p => /^[A-Za-z0-9]{22}$/.test(p.id || '');
+
+function listenHTML(){
+  const note = `<div style="direction:rtl;text-align:right;font-size:16px;line-height:1.9;
+    font-weight:700;color:var(--label);background:var(--surface);border-radius:var(--radius-group);
+    padding:14px 16px;margin:6px 0 0">${LISTEN_NOTE}</div>`;
+  if (!S.listen) return note +
+    `<div class="sec">Off</div>
+     <div class="sub" style="margin:0 4px 14px;text-align:right">Nothing loads until you turn it on.</div>
+     <button class="btn primary block" data-act="listenon">Turn on</button>
+     <div class="formula">Two playlists, nothing else. No search, no browse, no radio.</div>`;
+  const card = p => {
+    const body = playlistReady(p)
+      ? `<iframe src="https://open.spotify.com/embed/playlist/${p.id}?utm_source=generator"
+           width="100%" height="152" frameborder="0" loading="lazy"
+           allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+           style="border:0;border-radius:10px;display:block"></iframe>`
+      : `<div style="height:152px;border-radius:10px;border:1px dashed var(--sep);
+           display:flex;align-items:center;justify-content:center;color:var(--label-3);font-size:13px">Not linked yet</div>`;
+    return `<div style="padding:14px">
+      <div class="nm" style="font-size:16px;font-weight:700;letter-spacing:-.01em">${p.title}</div>
+      <div style="font-size:13px;color:var(--label-2);margin:1px 0 10px">${p.sub}</div>${body}</div>`;
+  };
+  return note +
+    `<div class="sec">Playlists</div>
+     <div class="list" style="display:block">${LISTEN.map(card).join('<div style="height:.5px;background:var(--sep);margin:0 14px"></div>')}</div>
+     <div class="row" style="margin-top:14px"><button class="btn ghost block" data-act="listenoff">Turn off</button></div>`;
+}
+
 /* ============ account: real sign-in, guest still works ============ */
 let ACCOUNT = {user: null, note: ''};
 let authMod = null;
-const loadAuth = async () => { if (!authMod) authMod = await import('./auth.js?v=1'); return authMod; };
+const loadAuth = async () => { if (!authMod) authMod = await import('./auth.js?v=2'); return authMod; };
 
 function mergeProgress(local, remote){
   if (!remote) return local || {};
@@ -1634,8 +1677,124 @@ async function accountAction(kind){
   }
 }
 
-/* ============ profile: a name kept on this browser, not an account ============ */
+/* ============ profile: name, photo, record ============ */
 function profileName(){ return (S.profile && S.profile.name) || ''; }
+function profilePhoto(){ return (S.profile && S.profile.photo) || ''; }
+
+/* The default avatar is a deliberate mark: his initial in the accent, or the
+   plane when there is no name yet. Never an empty grey circle. */
+function avatarHTML(size){
+  size = size || 84;
+  const nm = profileName().trim(), photo = profilePhoto();
+  const ring = `width:${size}px;height:${size}px;border-radius:50%;overflow:hidden;flex:none;
+    display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 .5px var(--sep);`;
+  if (photo) return `<div style="${ring}background:var(--surface-2)">
+    <img src="${photo}" alt="" style="width:100%;height:100%;object-fit:cover;display:block"></div>`;
+  const inner = nm
+    ? `<span style="font-size:${Math.round(size*0.40)}px;font-weight:800;color:var(--on-accent);
+        letter-spacing:-.03em;line-height:1">${nm.charAt(0).toUpperCase()}</span>`
+    : `<svg width="${Math.round(size*0.42)}" height="${Math.round(size*0.42)}" viewBox="0 0 24 24"
+        fill="none" stroke="var(--on-accent)" stroke-width="1.8" stroke-linejoin="round"
+        stroke-linecap="round"><path d="M21 3 3 10.5l7 3 3 7L21 3Z"/></svg>`;
+  return `<div style="${ring}background:linear-gradient(180deg,var(--accent-lt) 0%,var(--accent) 100%)">${inner}</div>`;
+}
+
+function photoHeadHTML(){
+  const nm = profileName().trim(), photo = profilePhoto();
+  const line = photo
+    ? 'Only people you accept as friends will see it'
+    : ACCOUNT.user ? 'Add a photo to your record' : 'Add a photo · it follows your account once you sign in';
+  return `<div style="display:flex;align-items:center;gap:14px;margin:8px 0 0">
+      ${avatarHTML(84)}
+      <div class="grow" style="min-width:0">
+        <div style="font-size:19px;font-weight:800;letter-spacing:-.02em;line-height:1.15;overflow:hidden;
+          text-overflow:ellipsis;white-space:nowrap">${nm || 'Your name'}</div>
+        <div style="font-size:12.5px;color:var(--label-2);margin-top:3px;line-height:1.35">${line}</div>
+      </div>
+    </div>
+    <div class="row" style="gap:8px;margin:12px 0 2px">
+      <button class="btn ghost block" data-act="photo">${photo ? 'Change photo' : 'Add photo'}</button>
+      ${photo ? '<button class="btn ghost" data-act="photodel" style="flex:none;padding:0 16px">Remove</button>' : ''}
+    </div>
+    <input id="pPhoto" type="file" accept="image/*" style="display:none">
+    ${PHOTO_NOTE ? `<div class="notice warn" style="margin-top:10px">${PHOTO_NOTE}</div>` : ''}`;
+}
+let PHOTO_NOTE = '';
+
+function wireProfilePhoto(){
+  const inp = document.getElementById('pPhoto');
+  if (!inp) return;
+  inp.addEventListener('change', () => {
+    const f = inp.files && inp.files[0];
+    if (f) takePhoto(f);
+  });
+}
+
+/* 512px square, centre crop, JPEG — small enough to keep in the account, big
+   enough to read at 84px and in a friend list later. */
+function shrinkImage(file, size){
+  size = size || 512;
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try{
+        const c = document.createElement('canvas');
+        c.width = c.height = size;
+        const g = c.getContext('2d');
+        const s = Math.min(img.width, img.height) || size;
+        g.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
+        resolve(c.toDataURL('image/jpeg', 0.86));
+      }catch(e){ reject(e); }
+      finally{ URL.revokeObjectURL(url); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('not an image')); };
+    img.src = url;
+  });
+}
+
+async function takePhoto(file){
+  if (!/^image\//.test(file.type || '')){ toast('That file is not a photo'); return; }
+  if (file.size > 12 * 1024 * 1024){ toast('That photo is too big (12 MB max)'); return; }
+  toast('Saving photo…');
+  let dataUrl;
+  try{ dataUrl = await shrinkImage(file); }
+  catch(e){ toast('Could not read that photo'); return; }
+  PHOTO_NOTE = '';
+  let stored = dataUrl;
+  const u = ACCOUNT.user;
+  if (u){
+    try{
+      const m = await loadAuth();
+      const url = await m.uploadPhoto(u.uid, dataUrl);
+      if (url) stored = url;
+    }catch(e){
+      PHOTO_NOTE = 'The photo is saved on this device only. The upload to your account failed: ' +
+        (e && e.message ? e.message : e) + '. It is not lost — it goes to the account once storage accepts it.';
+    }
+  }
+  S.profile = S.profile || {};
+  S.profile.photo = stored;
+  save();
+  if (u){ try{ const m = await loadAuth(); await m.push(u.uid, S); }catch(e){} }
+  openSheet('profile');
+  toast(u && stored !== dataUrl ? 'Photo saved to your account' : 'Photo saved on this device');
+}
+
+async function removePhoto(){
+  const old = profilePhoto();
+  S.profile = S.profile || {};
+  S.profile.photo = '';
+  save();
+  PHOTO_NOTE = '';
+  const u = ACCOUNT.user;
+  if (u){
+    try{ const m = await loadAuth(); await m.push(u.uid, S); }catch(e){}
+    if (/^https:/.test(old)){ try{ const m = await loadAuth(); await m.deletePhoto(u.uid); }catch(e){} }
+  }
+  openSheet('profile');
+  toast('Photo removed');
+}
 function profileHTML(){
   const nm = profileName();
   const hours = Math.floor(totalMs() / 3600000);
@@ -1644,7 +1803,7 @@ function profileHTML(){
   const mins = Math.round(totalMs() / 60000);
   const st = streakInfo();
   const longest = (S.sessions || []).reduce((m, x) => Math.max(m, x.ms || 0), 0);
-  return `<div class="stats3" style="margin-top:4px">
+  return photoHeadHTML() + `<div class="stats3" style="margin-top:16px">
       <div><b>${mins}</b><span>minutes</span></div>
       <div><b>${st.days}</b><span>day streak</span></div>
       <div><b>${countries}</b><span>countries</span></div>
@@ -1829,6 +1988,9 @@ document.addEventListener('click', e => {
     if (a === 'journey') return openSheet('journey');
     if (a === 'week') return openSheet('week');
     if (a === 'crew') return openSheet('crew');
+    if (a === 'listen') return openSheet('listen');
+    if (a === 'listenon'){ S.listen = true; save(); openSheet('listen'); return; }
+    if (a === 'listenoff'){ S.listen = false; save(); openSheet('listen'); return; }
     if (a === 'crewadd'){
       const el = document.getElementById('crewName');
       const v = el ? el.value.trim().slice(0, 16) : '';
@@ -1847,6 +2009,8 @@ document.addEventListener('click', e => {
     }
     if (a === 'crewset'){ if (!S.crew) S.crew = { members: [], active: 'me' };
       S.crew.active = actEl.dataset.id; save(); renderPanel(); return; }
+    if (a === 'photo'){ const inp = document.getElementById('pPhoto'); if (inp) inp.click(); return; }
+    if (a === 'photodel'){ removePhoto(); return; }
     if (a === 'profile') return openSheet('profile');
     if (a === 'saveName'){
       const el = document.getElementById('pName');

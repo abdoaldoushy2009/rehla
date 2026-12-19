@@ -8,6 +8,8 @@ import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPasswor
          createUserWithEmailAndPassword, onAuthStateChanged, signOut,
          sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
+import { getStorage, ref as storageRef, uploadString, getDownloadURL,
+         deleteObject } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-storage.js';
 
 const CFG = {
   apiKey: 'AIzaSyD1ZryeCrw6lq788noGPCc6JJlIwF0-Cl4',
@@ -18,7 +20,7 @@ const CFG = {
   appId: '1:543837491408:web:aaeae4d71df17d96594ed5'
 };
 
-let app = null, auth = null, db = null;
+let app = null, auth = null, db = null, storage = null;
 let current = null;
 const subs = [];
 
@@ -31,6 +33,7 @@ export function init(){
   app = initializeApp(CFG);
   auth = getAuth(app);
   db = getFirestore(app);
+  storage = getStorage(app);
   onAuthStateChanged(auth, u => { current = u; for (const f of subs) { try { f(u); } catch (e) {} } });
 }
 
@@ -55,4 +58,18 @@ export async function pull(uid){
 export async function push(uid, progress){
   init();
   await setDoc(doc(db, 'users', uid), { progress, updated: serverTimestamp() }, { merge: true });
+}
+
+/* The photo lives with the account, not the browser: users/<uid>/avatar.jpg.
+   Storage rules should let only the owner write, and only the owner read until
+   the friend list exists — then friends the owner accepted, never anyone else. */
+export async function uploadPhoto(uid, dataUrl){
+  init();
+  const r = storageRef(storage, 'users/' + uid + '/avatar.jpg');
+  await uploadString(r, dataUrl, 'data_url', { contentType: 'image/jpeg', cacheControl: 'public,max-age=3600' });
+  return await getDownloadURL(r);
+}
+export async function deletePhoto(uid){
+  init();
+  try{ await deleteObject(storageRef(storage, 'users/' + uid + '/avatar.jpg')); }catch(e){}
 }
