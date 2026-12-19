@@ -434,6 +434,7 @@
     @keyframes up{from{transform:translateY(calc(-50% + 24px));opacity:.4}to{transform:translateY(-50%);opacity:1}}
     .sheet .body{animation:up .3s cubic-bezier(.32,.72,0,1)}
     /* crew sheet: two columns so names, add row and totals all fit a short laptop window */
+    .sheet[data-kind="crew"] .body{height:auto;max-height:min(78vh,760px)}
     .sheet[data-kind="crew"] .content{padding:0 18px 16px}
     .sheet[data-kind="crew"] .notice{margin-top:0;margin-bottom:2px}
     .crewcols{display:grid;grid-template-columns:1fr 1fr;gap:0 22px;align-items:start}
@@ -473,6 +474,6 @@
 <div class="toast" id="toast"></div>
 
 <script src="world.js?v=5"></script>
-<script type="module" src="app.js?v=57"></script>
+<script type="module" src="app.js?v=58"></script>
 </body>
 </html>
