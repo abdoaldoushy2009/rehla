@@ -4,6 +4,9 @@ import * as THREE from './three.module.min.js?v=3';
 const RAD = Math.PI/180, DEG = 180/Math.PI, R = 1;
 const HOME0 = {lat:27.1809, lon:31.1837, label:'Assiut, Egypt'};
 const CRUISE = 850, TAXI = 30, BASE_REACH = 1600, STEP = 400, MIN_DIST = 400;
+/* countries this app never offers: filtered out of C at the source, so the globe,
+   the country list, reach, the daily challenge pool and the random pick all follow */
+const EXCLUDED = new Set(['ISR', 'IL']);
 const STORE = 'rehla.v1';
 
 /* ============ state ============ */
@@ -67,12 +70,30 @@ const bbox = g => { let x0=180,x1=-180,y0=90,y1=-90;
     const x=ring[i], y=ring[i+1];
     if (x<x0) x0=x; if (x>x1) x1=x; if (y<y0) y0=y; if (y>y1) y1=y;
   } return {x0,x1,y0,y1}; };
+/* drop anything already saved that points at an excluded country, so a landed
+   stamp, a half-finished flight, a daily challenge or a session cannot keep it alive */
+const scrubExcluded = () => {
+  const bad = id => EXCLUDED.has(String(id || '').toUpperCase());
+  let hit = false;
+  for (const k of Object.keys(S.landed || {})) if (bad(k)){ delete S.landed[k]; hit = true; }
+  for (const k of Object.keys(S.partial || {})) if (bad(k)){ delete S.partial[k]; hit = true; }
+  if (Array.isArray(S.sessions)){
+    const n = S.sessions.length;
+    S.sessions = S.sessions.filter(x => !bad(x && x.id));
+    if (S.sessions.length !== n) hit = true;
+  }
+  if (S.active && bad(S.active.id)){ S.active = null; hit = true; }
+  if (S.daily && bad(S.daily.id)){ S.daily = null; hit = true; }
+  if (hit) save();
+};
 const prepare = () => {
   const H = S.home;
   C = window.WORLD_COUNTRIES.map(c => {
     const d = gc(H, {lat:c.lat, lon:c.lon});
     return Object.assign({}, c, {dist: Math.round(d), mins: flightMin(d), bbox: bbox(c.g)});
-  }).filter(c => c.dist >= MIN_DIST);
+  }).filter(c => c.dist >= MIN_DIST
+      && !EXCLUDED.has(String(c.id || '').toUpperCase())
+      && !EXCLUDED.has(String(c.c2 || '').toUpperCase()));
   C.sort((a,b) => a.dist - b.dist);
   byId = new Map(C.map(c => [c.id, c]));
 };
@@ -533,7 +554,7 @@ canvas.addEventListener('pointerup', e => {
 canvas.addEventListener('pointercancel', () => { pointers.clear(); dragging = false; pinchStart = 0; });
 canvas.addEventListener('wheel', e => {
   e.preventDefault();
-  camera.position.z = clamp(camera.position.z + e.deltaY * 0.004, baseZ*0.55, baseZ*1.8);
+  camera.position.z = clamp(camera.position.z * Math.exp(e.deltaY * 0.0016), baseZ*0.55, baseZ*1.8);
 }, {passive:false});
 
 /* ============ render loop ============ */
@@ -1442,6 +1463,7 @@ function applyTheme(name, save){
 
 /* ============ boot ============ */
 window.__dbg = {THREE, scene, world, overlays, camera, sphere, get sel(){return sel;}, get S(){return S;}};
+scrubExcluded();
 prepare();
 Object.keys(S.landed).forEach(id => { const c = byId.get(id); if (c) ensureFlag(c); });
 /* a link that opens one flight: ?fly=ISR or ?fly=IL or ?fly=israel */
@@ -1453,7 +1475,6 @@ try{
       || C.find(x => (x.c2 || '').toUpperCase() === k)
       || C.find(x => (x.en || '').toUpperCase() === k);
     if (c) sel = c;
-    else setTimeout(() => toast('That link points at a country the app does not have'), 900);
   }
 }catch(e){}
 faceHome();
