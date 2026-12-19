@@ -164,9 +164,9 @@
     background:var(--accent);margin-right:9px;vertical-align:middle}
 
 
-  .subjbar{display:flex;gap:6px;overflow-x:auto;padding:2px 0 4px;margin-top:12px;-webkit-overflow-scrolling:touch}
-  .subj{flex:none;border:1px solid var(--line-strong);background:rgba(255,255,255,.04);color:var(--muted);
-    font-family:var(--ui);font-size:12px;font-weight:600;padding:7px 12px;border-radius:99px;cursor:pointer}
+  .subjbar{display:flex;flex-wrap:wrap;gap:6px;padding:2px 0 4px;margin-top:12px}
+  .subj{border:1px solid var(--line-strong);background:rgba(255,255,255,.04);color:var(--muted);
+    font-family:var(--ui);font-size:11.5px;font-weight:600;padding:6px 10px;border-radius:99px;cursor:pointer}
   .subj.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
   .ach{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
   .ach>div{display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.03);
@@ -219,6 +219,6 @@
 <div class="toast" id="toast"></div>
 
 <script src="world.js?v=5"></script>
-<script type="module" src="app.js?v=15"></script>
+<script type="module" src="app.js?v=16"></script>
 </body>
 </html>
