@@ -122,11 +122,16 @@ const pairId = (a, b) => [a, b].sort().join('_');
 export const pair = pairId;
 
 /* keep the public card in step with the account */
-export async function publishPerson(uid, name, photo){
+export async function publishPerson(uid, name, photo, stats){
   init();
   const nm = (name || '').trim();
+  const s = stats || {};
   await setDoc(doc(db, 'people', uid), {
-    uid, name: nm, nameLower: nm.toLowerCase(), photo: photo || '', updated: serverTimestamp()
+    uid, name: nm, nameLower: nm.toLowerCase(), photo: photo || '',
+    level: s.level || 1, hours: s.hours || 0,
+    bestMs: s.bestMs || 0, bestStreak: s.bestStreak || 0,
+    withWhom: Array.isArray(s.withWhom) ? s.withWhom.slice(0, 8) : [],
+    updated: serverTimestamp()
   }, { merge: true });
 }
 
@@ -176,7 +181,10 @@ export async function myFriends(uid){
     if (!other) continue;
     let card = null;
     try { const p = await getDoc(doc(db, 'people', other)); card = p.exists() ? p.data() : null; } catch(e){}
-    out.push({ uid: other, name: (card && card.name) || 'Traveller', photo: (card && card.photo) || '' });
+    out.push({ uid: other, name: (card && card.name) || 'Traveller', photo: (card && card.photo) || '',
+      level: (card && card.level) || 1, hours: (card && card.hours) || 0,
+      bestMs: (card && card.bestMs) || 0, bestStreak: (card && card.bestStreak) || 0,
+      withWhom: (card && card.withWhom) || [] });
   }
   return out;
 }

@@ -26,6 +26,23 @@ if (S.home && Math.abs(S.home.lat - HOME0.lat) < 0.01 && Math.abs(S.home.lon - H
    opens instantly and works offline, and every change is written to
    users/<uid> a moment later. Nothing here is local-only. */
 let SYNC_UID = null, PUSH_T = null, PUSHING = false, PUSH_AGAIN = false;
+/* what anyone may see about an account: a level, the longest single study time,
+   the best streak, and who they studied with. Never progress details, never email. */
+function publicCard(){
+  const hours = totalMs() / 3600000;
+  let bestMs = 0;
+  for (const x of S.sessions || []) bestMs = Math.max(bestMs, x.ms || 0);
+  const st = streakInfo();
+  const withWhom = crewList().filter(m => m.id !== 'me').map(m => m.name).slice(0, 8);
+  return {
+    level: 1 + Math.floor(hours / 5),
+    hours: Math.round(hours * 10) / 10,
+    bestMs: Math.round(bestMs),
+    bestStreak: st.best || 0,
+    withWhom
+  };
+}
+
 function queuePush(){
   if (!SYNC_UID) return;
   clearTimeout(PUSH_T);
@@ -39,6 +56,7 @@ async function pushNow(){
   try{
     const m = await loadAuth();
     await m.push(uid, S);
+    try{ await m.publishPerson(uid, S.profile.name || (ACCOUNT.user && ACCOUNT.user.displayName) || '', S.profile.photo || '', publicCard()); }catch(e){}
     if (SYNC_UID === uid){ ACCOUNT.sync = 'ok'; ACCOUNT.note = ''; }
   }catch(e){
     if (SYNC_UID === uid){ ACCOUNT.sync = 'fail'; ACCOUNT.note = syncReason(e); }
@@ -1193,6 +1211,7 @@ function openSheet(kind){
   if (kind === 'crew')      sheetTitle.textContent = 'Crew';
   if (kind === 'nav')       sheetTitle.textContent = 'Rehla';
   if (kind === 'country')   sheetTitle.textContent = (sel && sel.en) || 'Country';
+  if (kind === 'friend')    sheetTitle.textContent = (FRIEND && FRIEND.name) || 'Friend';
   if (kind === 'account')   sheetTitle.textContent = 'Account';
   if (kind === 'listen')    sheetTitle.textContent = 'Listen';
   sheet.dataset.kind = kind;
@@ -1205,7 +1224,7 @@ function openSheet(kind){
     : kind === 'profile' ? profileHTML()
     : kind === 'account' ? accountHTML()
     : kind === 'listen' ? listenHTML()
-    : kind === 'country' ? countryHTML() : navHTML();
+    : kind === 'country' ? countryHTML() : kind === 'friend' ? friendHTML() : navHTML();
   /* every section is a page: a large title that scrolls away, and the bar
      title that takes its place once the page is scrolled */
   sheetContent.innerHTML = `<h1 class="ltitle">${sheetTitle.textContent}</h1>` + body;
@@ -1731,10 +1750,11 @@ function crewHTML(){
     ? `<img src="${f.photo}" alt="" referrerpolicy="no-referrer" style="width:34px;height:34px;border-radius:50%;object-fit:cover;display:block">`
     : `<span style="width:34px;height:34px;border-radius:50%;background:var(--fill-1);display:grid;place-items:center;font-weight:600;color:var(--label-2)">${(f.name || '?').trim().charAt(0).toUpperCase()}</span>`;
 
-  const friendRows = SOCIAL.friends.map(f => `<div class="item">
+  const friendRows = SOCIAL.friends.map(f => `<div class="item" data-act="friendopen" data-uid="${f.uid}">
       <span class="flagbox" style="width:34px;height:34px;border-radius:50%;overflow:hidden">${face(f)}</span>
       <div class="grow"><div class="nm">${f.name}</div>
-        <div class="meta">Friend</div></div></div>`).join('');
+        <div class="meta">Level ${f.level || 1} · best streak ${f.bestStreak || 0}</div></div>
+      <span class="tag">›</span></div>`).join('');
 
   const reqRows = SOCIAL.incoming.map(r => `<div class="item">
       <div class="grow"><div class="nm">${r.fromName || 'Someone'}</div>
@@ -1888,6 +1908,31 @@ function progressHTML(){
     ${rbars}
     <div class="formula">${h(totalMs())} h studied · ${S.flights} flights · ${done} countries<br>Reach ${fmtNum(S.reach)} km — every landing adds ${STEP} km.</div>`;
 }
+/* the public card: what anyone signed in may see about an account */
+function profileCardHTML(c){
+  const h = ms => ms >= 3600000 ? (Math.round(ms / 360000) / 10) + ' h' : Math.max(1, Math.round(ms / 60000)) + ' min';
+  return `<div class="stats3" style="margin-top:6px">
+      <div><b>${c.level || 1}</b><span>level</span></div>
+      <div><b>${h(c.bestMs || 0)}</b><span>longest study</span></div>
+      <div><b>${c.bestStreak || 0}</b><span>best streak</span></div>
+    </div>
+    <div class="sec">Studied with</div>
+    ${(c.withWhom && c.withWhom.length)
+      ? `<div class="list">${c.withWhom.map(n => `<div class="item"><div class="grow"><div class="nm">${n}</div></div></div>`).join('')}</div>`
+      : `<div class="empty inline">Nobody added to their crew yet.</div>`}`;
+}
+function friendHTML(){
+  const f = FRIEND;
+  if (!f) return `<div class="empty">Open a friend from Crew.</div>`;
+  return `<div class="dest" style="margin:6px 2px 12px">
+      ${f.photo ? `<img src="${f.photo}" alt="" referrerpolicy="no-referrer" style="width:56px;height:56px;border-radius:50%;object-fit:cover;display:block">`
+        : `<span style="width:56px;height:56px;border-radius:50%;background:var(--fill-1);display:grid;place-items:center;font-weight:600;font-size:22px;color:var(--label-2)">${(f.name||'?').charAt(0).toUpperCase()}</span>`}
+      <div class="grow"><div class="nm" style="font-size:20px">${f.name || 'Traveller'}</div>
+        <div class="meta">${f.hours || 0} hours studied in total</div></div></div>
+    ${profileCardHTML(f)}
+    <div class="formula">Level: every 5 hours of study is a level. Longest study is their best single flight. Best streak is the most days in a row they studied.</div>`;
+}
+
 function countryHTML(){
   /* Every country's page: the sourced structural record, nothing invented.
      Facts come from the world data (capital, currency, independence, area, population),
@@ -2133,9 +2178,10 @@ setTimeout(() => { if (!ACCOUNT.user){ gateBusy(false); gateNote(''); } }, 6000)
 let ACCOUNT = {user: null, note: '', sync: 'none'};   // sync: none | ok | fail
 /* friends live in Firestore, not on this phone: people/<uid> is the public card,
    requests/<from>_<to> a pending ask, friendships/<a>_<b> the accepted pair */
+let FRIEND = null;
 let SOCIAL = { loaded: false, busy: false, err: '', friends: [], incoming: [], outgoing: [], results: [], term: '' };
 let authMod = null;
-const loadAuth = async () => { if (!authMod) authMod = await import('./auth.js?v=4'); return authMod; };
+const loadAuth = async () => { if (!authMod) authMod = await import('./auth.js?v=5'); return authMod; };
 
 function mergeProgress(local, remote){
   if (!remote) return local || {};
@@ -2200,7 +2246,7 @@ async function adoptAccount(u){
       await m.push(u.uid, S);
       ACCOUNT.sync = 'ok';            // the write went through, not just the sign-in
       /* the public card other people can find: a name and a photo, never progress */
-      try{ await m.publishPerson(u.uid, S.profile.name || u.displayName || '', S.profile.photo || ''); }catch(e){}
+      try{ await m.publishPerson(u.uid, S.profile.name || u.displayName || '', S.profile.photo || '', publicCard()); }catch(e){}
       prepare();
       render();
     }catch(e){
@@ -2341,6 +2387,10 @@ function accountHTML(){
     <div class="item" data-act="reset"><div class="grow"><div class="nm" style="color:var(--danger)">Reset progress</div>
       <div class="meta">Erase every flight and the passport</div></div></div>
   </div>
+
+  <div class="sec">Your public card</div>
+  <div class="sub" style="margin:0 4px 6px">What anyone signed in can see about you.</div>
+  ${profileCardHTML(publicCard())}
 
   <div class="row" style="margin-top:12px"><button class="btn ghost block" data-act="signout">Sign out</button></div>
   <div class="formula">${ok
@@ -2672,6 +2722,11 @@ document.addEventListener('click', e => {
     if (a === 'account'){ openSheet('account'); return; }
     if (a === 'go'){ openSheet(actEl.dataset.to); return; }
     if (a === 'countryinfo'){ if (sel) openSheet('country'); return; }
+    if (a === 'friendopen'){
+      FRIEND = SOCIAL.friends.find(f => f.uid === actEl.dataset.uid) || null;
+      if (FRIEND) openSheet('friend');
+      return;
+    }
     if (a === 'listenadd'){
       const box = $('ytUrl');
       const parsed = ytId(box ? box.value : '');
