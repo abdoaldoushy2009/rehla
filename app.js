@@ -19,7 +19,7 @@ const SUBJECT_COLORS = {
 };
 const subjColor = n => SUBJECT_COLORS[n] || '#0a84ff';
 const fresh = () => ({home:{...HOME0}, landed:{}, reach:BASE_REACH, flights:0, sessions:[], partial:{}, subject:'General',
-                      daily:null, active:null, streak:0, lastDay:null, bestStreak:0, profile:{name:''}, exam:false, crew:null, start:null, goal:0, listMax:0, listen:false, theme:null});
+                      daily:null, active:null, streak:0, lastDay:null, bestStreak:0, profile:{name:'',desc:''}, hope:[], exam:false, crew:null, start:null, goal:0, listMax:0, listen:false, theme:null});
 let S = (()=>{ try{ const r = localStorage.getItem(STORE); return r ? Object.assign(fresh(), JSON.parse(r)) : fresh(); }catch(e){ return fresh(); } })();
 if (S.home && Math.abs(S.home.lat - HOME0.lat) < 0.01 && Math.abs(S.home.lon - HOME0.lon) < 0.01) S.home = {...HOME0};
 /* The account is the source of truth: the device keeps a cache so the app
@@ -288,7 +288,7 @@ const glow = new THREE.Mesh(new THREE.SphereGeometry(R * 1.22, 64, 48), new THRE
     void main(){ float f = pow(clamp(1.0 - abs(dot(vN, vV)), 0.0, 1.0), 2.4);
       gl_FragColor = vec4(c, f * 0.85); }`
 }));
-scene.add(glow);
+world.add(glow);   // the halo belongs to the globe: it inherits the globe's offset
 
 // stars
 (() => {
@@ -842,7 +842,10 @@ function resize(){
   const flying = !!S.active;
   const panelH = wide ? 0 : Math.min(h * 0.58, flying ? h * 0.56 : 300), headH = wide ? 0 : 54;
   const cw = w;
-  const D = Math.min(cw * (wide ? 0.78 : 0.94), Math.max(200, h * (wide ? 0.86 : (flying ? 0.46 : 0.62))));
+  /* the halo is drawn on a shell 1.22x the globe's radius, so the globe is
+     sized to leave that margin inside the canvas: the halo never clips */
+  const HALO = 1.22;
+  const D = Math.min(cw * (wide ? 0.78 : 0.80), Math.max(200, h * (wide ? 0.80 : (flying ? 0.44 : 0.58)))) / HALO * 1.0;
   const half = camera.fov * Math.PI / 360;
   const tanA = (D / 2) / (h / 2) * Math.tan(half);
   baseZ = 1 / Math.sin(Math.atan(tanA));
@@ -1197,6 +1200,7 @@ function openSheet(kind){
   /* every section is a page: a large title that scrolls away, and the bar
      title that takes its place once the page is scrolled */
   sheetContent.innerHTML = `<h1 class="ltitle">${sheetTitle.textContent}</h1>` + body;
+  if (kind === 'account') setTimeout(wireAccount, 0);
   sheet.classList.remove('scrolled');
   sheetContent.onscroll = () => sheet.classList.toggle('scrolled', sheetContent.scrollTop > 26);
   sheet.classList.add('open');
@@ -2050,6 +2054,15 @@ async function adoptAccount(u){
       const m = await loadAuth();
       const remote = await m.pull(u.uid);
       S = mergeProgress(S, remote);   // never loses what is on this device
+      /* what Google hands over at sign-in fills the profile once, and only
+         where it is empty: nothing he has typed is ever overwritten, and an
+         empty field stays empty rather than being guessed at. */
+      const g = u.googleExtra || {};
+      S.profile = S.profile || {name:'', desc:''};
+      if (!S.profile.name && (g.name || u.displayName)) S.profile.name = String(g.name || u.displayName).slice(0, 24);
+      if (!S.profile.photo && (g.picture || u.photoURL)) S.profile.photo = g.picture || u.photoURL;
+      if (!S.profile.locale && g.locale) S.profile.locale = g.locale;
+      if (!S.profile.given && g.given) S.profile.given = g.given;
       save();
       await m.push(u.uid, S);
       ACCOUNT.sync = 'ok';            // the write went through, not just the sign-in
@@ -2076,20 +2089,7 @@ function syncReason(e){
 
 function accountHTML(){
   const u = ACCOUNT.user;
-  if (u){
-    const ok = ACCOUNT.sync === 'ok';
-    const line = ok
-      ? 'Your flights, streak and passport are saved to this account, so they follow you to another device.'
-      : (ACCOUNT.sync === 'fail'
-          ? 'Signed in, but this account is not saving yet: ' + ACCOUNT.note + '. Your progress stays on this device and nothing is lost.'
-          : 'Signed in. Checking that the account can save…');
-    return `<div class="sec">Signed in</div>
-    <div class="list"><div class="item"><div class="grow"><div class="nm">${u.displayName || u.email || 'Your account'}</div>
-      <div class="meta">${u.email || ''}</div></div><span class="tag">${ok ? 'saving' : 'not saving'}</span></div></div>
-    <div class="notice${ok ? '' : ' warn'}">${line}</div>
-    <div class="row" style="margin-top:12px"><button class="btn ghost block" data-act="signout">Sign out</button></div>`;
-  }
-  return `<div class="sec">Save your progress</div>
+  if (!u) return `<div class="sec">Save your progress</div>
     <div class="notice">Everything you have flown is stored in this browser only. Sign in and it follows you to any device.</div>
     <button class="btn primary block" data-act="google" style="margin-top:12px">Continue with Google</button>
     <div class="sec" style="margin-top:18px">or with email</div>
@@ -2103,6 +2103,113 @@ function accountHTML(){
     </div>
     <div class="formula">Your password is held by Firebase, never by this app. Nothing is shared with anyone else, and no one can find you in the app until you add them yourself.</div>
     ${ACCOUNT.note ? `<div class="notice">${ACCOUNT.note}</div>` : ''}`;
+
+  const ok = ACCOUNT.sync === 'ok';
+  const nm = profileName().trim() || (u.displayName || '') || 'Traveller';
+  const desc = (S.profile && S.profile.desc) || '';
+  const hope = (S.hope || []).map(id => byId.get(id)).filter(Boolean);
+  const done = Object.keys(S.landed || {}).map(id => byId.get(id)).filter(Boolean)
+      .sort((x,y) => (S.landed[y.id].at||0) - (S.landed[x.id].at||0));
+  const hours = (totalMs() / 3600000).toFixed(1);
+  const st = streakInfo();
+  const joined = (u.metadata && u.metadata.creationTime)
+    ? new Date(u.metadata.creationTime) : null;
+  const joinedTxt = joined ? dateShort(joined.getTime()) : '—';
+  const themeLabel = ({glass:'Glass', dark:'Dark', light:'Light'})[currentTheme()] || 'Light';
+
+  const chip = c => `<button class="hchip" data-act="hopedel" data-id="${c.id}" title="Remove">
+      ${c.en}<span class="hx">×</span></button>`;
+  const doneChip = c => `<span class="hchip done">${c.en}</span>`;
+
+  return `<div class="pf-grid">
+  <div class="colA">
+  <div class="pf-head">
+    <button class="pf-av" data-act="photo" aria-label="Change photo">${avatarHTML(88)}</button>
+    <div class="pf-id">
+      <div class="pf-name">${nm}</div>
+      <div class="pf-region"><span class="dot"></span>Flying from ${origin().label || 'Assiut, Egypt'}</div>
+      <div class="pf-status"><span class="tag ${ok?'':'warn'}">${ok ? 'saving to account' : 'not saving yet'}</span></div>
+    </div>
+  </div>
+  <input id="pPhoto" type="file" accept="image/*" style="display:none">
+  ${PHOTO_NOTE ? `<div class="notice warn" style="margin-top:10px">${PHOTO_NOTE}</div>` : ''}
+
+  <div class="sec">About</div>
+  <div class="pf-card">
+    <label class="pf-lab" for="pDesc">A line about you</label>
+    <textarea id="pDesc" class="pf-desc" maxlength="140" rows="2"
+      placeholder="What you are studying, or where you are trying to get to.">${desc}</textarea>
+    <div class="pf-foot"><span class="pf-count" id="pDescCount">${desc.length}/140</span>
+      <button class="btn primary sm" data-act="saveDesc">Save</button></div>
+  </div>
+
+  <div class="sec">Countries finished <span class="sec-note">${done.length}</span></div>
+  <div class="pf-card">
+    ${done.length ? `<div class="chips">${done.map(doneChip).join('')}</div>`
+      : '<div class="pf-note">No stamps yet. Finish a flight and the first country lands here.</div>'}
+  </div>
+
+  </div>
+  <div class="colB">
+  <div class="sec">Your numbers</div>
+  <div class="stats3">
+    <div><b>${done.length}</b><span>countries</span></div>
+    <div><b>${fmtNum(S.reach)}</b><span>km reach</span></div>
+    <div><b>${hours}</b><span>hours</span></div>
+  </div>
+  <div class="stats3" style="margin-top:8px">
+    <div><b>${S.flights || 0}</b><span>flights</span></div>
+    <div><b>${st.days}</b><span>day streak</span></div>
+    <div><b>${S.bestStreak || 0}</b><span>best streak</span></div>
+  </div>
+
+  <div class="sec">Hope to go <span class="sec-note">${hope.length ? hope.length : ''}</span></div>
+  <div class="pf-card">
+    <div class="pf-note">Places you want to reach. They stay out of your passport until you fly them.</div>
+    <div class="chips" id="hopeChips">${hope.length ? hope.map(chip).join('') : '<span class="chips-empty">Nothing on the list yet.</span>'}</div>
+    <div class="hope-add">
+      <input id="hopeQ" type="text" placeholder="Add a country" autocomplete="off"
+        style="flex:1;background:var(--fill-1);border:0;border-radius:12px;padding:12px 14px;color:var(--label);font:inherit;font-size:15px;outline:none">
+    </div>
+    <div id="hopeRes" class="hope-res"></div>
+  </div>
+
+  <div class="sec">Account</div>
+  <div class="list">
+    <div class="item"><div class="grow"><div class="nm">Email</div>
+      <div class="meta">${u.email || '—'}</div></div></div>
+    <div class="item"><div class="grow"><div class="nm">Joined</div>
+      <div class="meta">The day this record began</div></div><span class="tag">${joinedTxt}</span></div>
+    ${(S.profile && S.profile.locale) ? `<div class="item"><div class="grow"><div class="nm">Language</div>
+      <div class="meta">What Google reports for your account</div></div><span class="tag">${S.profile.locale}</span></div>` : ''}
+    <div class="item" data-act="menu"><div class="grow"><div class="nm">Appearance</div>
+      <div class="meta">Glass, Dark or Light</div></div><span class="tag">${themeLabel}</span></div>
+  </div>
+  <div class="row" style="margin-top:12px"><button class="btn ghost block" data-act="signout">Sign out</button></div>
+  <div class="formula">${ok
+    ? 'Everything here is saved to this account, so it follows you to another device.'
+    : 'Signed in, but this account is not saving yet: ' + ACCOUNT.note + '. Nothing is lost; it stays on this device.'}</div>
+  </div>
+  </div>`;
+}
+
+/* the hope-to-go search: filters the country list as he types */
+function wireAccount(){
+  const q = document.getElementById('hopeQ'), res = document.getElementById('hopeRes'),
+        d = document.getElementById('pDesc'), cnt = document.getElementById('pDescCount');
+  if (d && cnt) d.addEventListener('input', () => { cnt.textContent = d.value.length + '/140'; });
+  if (!q || !res) return;
+  const draw = () => {
+    const term = q.value.trim().toLowerCase();
+    if (!term) { res.innerHTML = ''; return; }
+    const hits = C.filter(c => !S.landed[c.id] && (S.hope || []).indexOf(c.id) < 0
+      && (c.en.toLowerCase().indexOf(term) === 0 || c.en.toLowerCase().indexOf(term) > 0)).slice(0, 6);
+    res.innerHTML = hits.length
+      ? hits.map(c => `<button class="hres" data-act="hopeadd" data-id="${c.id}">
+          <span>${c.en}</span><span class="hadd">Add</span></button>`).join('')
+      : '<div class="pf-note" style="margin-top:8px">No country matches that.</div>';
+  };
+  q.addEventListener('input', draw);
 }
 
 async function accountAction(kind){
@@ -2465,6 +2572,26 @@ document.addEventListener('click', e => {
     if (a === 'photo'){ const inp = document.getElementById('pPhoto'); if (inp) inp.click(); return; }
     if (a === 'photodel'){ removePhoto(); return; }
     if (a === 'profile') return openSheet('profile');
+    if (a === 'saveDesc'){
+      const el = document.getElementById('pDesc');
+      S.profile = S.profile || {};
+      S.profile.desc = el ? el.value.trim().slice(0, 140) : '';
+      save(); openSheet('account'); toast('Saved'); return;
+    }
+    if (a === 'hopeadd'){
+      const id = actEl.dataset.id;
+      if (id && byId.get(id)){
+        S.hope = S.hope || [];
+        if (S.hope.indexOf(id) < 0) S.hope.push(id);
+        save(); openSheet('account');
+      }
+      return;
+    }
+    if (a === 'hopedel'){
+      const id = actEl.dataset.id;
+      S.hope = (S.hope || []).filter(x => x !== id);
+      save(); openSheet('account'); return;
+    }
     if (a === 'saveName'){
       const el = document.getElementById('pName');
       const v = el ? el.value.trim().slice(0, 24) : '';

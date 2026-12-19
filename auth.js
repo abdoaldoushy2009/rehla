@@ -49,11 +49,33 @@ export function init(){
   });
 }
 
+/* Sign in with Google, then read what Google is willing to hand over with the
+   scopes the sign-in already carries (profile, email). userinfo gives name,
+   photo, email and locale; nothing else is requested, so the consent screen
+   stays the ordinary one. Anything Google does not return stays empty. */
 export async function signInGoogle(){
   init();
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   const r = await signInWithPopup(auth, provider);
+  let extra = null;
+  try{
+    const cred = GoogleAuthProvider.credentialFromResult(r);
+    const token = cred && cred.accessToken;
+    if (token){
+      const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+        headers: { Authorization: 'Bearer ' + token }
+      });
+      if (res.ok){
+        const j = await res.json();
+        extra = {
+          name: j.name || '', given: j.given_name || '', family: j.family_name || '',
+          picture: j.picture || '', email: j.email || '', locale: j.locale || ''
+        };
+      }
+    }
+  }catch(e){ /* the profile still works without it */ }
+  try{ r.user.googleExtra = extra; }catch(e){}
   return r.user;
 }
 export async function signInEmail(email, pass){ init(); const r = await signInWithEmailAndPassword(auth, email, pass); return r.user; }
