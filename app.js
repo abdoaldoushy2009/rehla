@@ -1200,7 +1200,10 @@ window.addEventListener('beforeunload', e => {
 
 /* ============ sheets ============ */
 const sheet = $('sheet'), sheetTitle = $('sheetTitle'), sheetContent = $('sheetContent');
-function closeSheet(){ sheet.classList.remove('open'); }
+function closeSheet(){
+  sheet.classList.remove('open');
+  if (GROUP_UNSUB){ try{ GROUP_UNSUB(); }catch(e){} GROUP_UNSUB = null; }
+}
 function openSheet(kind){
   if (kind === 'countries') sheetTitle.textContent = 'All countries';
   if (kind === 'passport')  sheetTitle.textContent = 'Passport';
@@ -1212,6 +1215,7 @@ function openSheet(kind){
   if (kind === 'nav')       sheetTitle.textContent = 'Rehla';
   if (kind === 'country')   sheetTitle.textContent = (sel && sel.en) || 'Country';
   if (kind === 'friend')    sheetTitle.textContent = (FRIEND && FRIEND.name) || 'Friend';
+  if (kind === 'group')     sheetTitle.textContent = (GROUP && GROUP.name) || 'Work group';
   if (kind === 'account')   sheetTitle.textContent = 'Account';
   if (kind === 'listen')    sheetTitle.textContent = 'Listen';
   sheet.dataset.kind = kind;
@@ -1224,11 +1228,27 @@ function openSheet(kind){
     : kind === 'profile' ? profileHTML()
     : kind === 'account' ? accountHTML()
     : kind === 'listen' ? listenHTML()
-    : kind === 'country' ? countryHTML() : kind === 'friend' ? friendHTML() : navHTML();
+    : kind === 'country' ? countryHTML() : kind === 'friend' ? friendHTML() : kind === 'group' ? groupHTML() : navHTML();
   /* every section is a page: a large title that scrolls away, and the bar
      title that takes its place once the page is scrolled */
   sheetContent.innerHTML = `<h1 class="ltitle">${sheetTitle.textContent}</h1>` + body;
   if (kind === 'account') setTimeout(wireAccount, 0);
+  if (kind === 'group') setTimeout(wireGroup, 0);
+  if (kind === 'group' && GROUP && ACCOUNT.user){
+    if (GROUP_UNSUB){ try{ GROUP_UNSUB(); }catch(e){} GROUP_UNSUB = null; }
+    GROUP_MSGS = []; GROUP_ERR = '';
+    (async () => {
+      try{
+        const m = await loadAuth();
+        GROUP_UNSUB = m.watchGroupMessages(GROUP.id, (list, err) => {
+          const box = $('gText'); if (box) GROUP_DRAFT = box.value;
+          if (err){ GROUP_ERR = 'Messages are not switched on yet: the database rules for groups have not been published.'; }
+          else GROUP_MSGS = list;
+          if (sheet.dataset.kind === 'group') openSheet('group');
+        });
+      }catch(e){ GROUP_ERR = 'Could not open this group.'; }
+    })();
+  }
   if (kind === 'crew' && ACCOUNT.user && !SOCIAL.loaded && !SOCIAL.busy){
     loadSocial().then(() => { if (sheet.dataset.kind === 'crew') openSheet('crew'); });
   }
@@ -1723,7 +1743,8 @@ async function loadSocial(force){
   SOCIAL.busy = true; SOCIAL.err = '';
   try{
     const m = await loadAuth();
-    const [friends, reqs] = await Promise.all([ m.myFriends(u.uid), m.myRequests(u.uid) ]);
+    const [friends, reqs, groups] = await Promise.all([ m.myFriends(u.uid), m.myRequests(u.uid), m.myGroups(u.uid) ]);
+    SOCIAL.groups = groups;
     SOCIAL.friends = friends;
     SOCIAL.incoming = (reqs.incoming || []).filter(r => r.status === 'pending');
     SOCIAL.outgoing = (reqs.outgoing || []).filter(r => r.status === 'pending');
@@ -1770,6 +1791,11 @@ function crewHTML(){
       <div class="grow"><div class="nm">${p.name || 'Traveller'}</div><div class="meta">Tap Add to ask</div></div>
       <button class="btn ghost sm" data-act="friendadd" data-uid="${p.uid}" data-name="${(p.name || '').replace(/"/g, '')}">Add</button></div>`).join('');
 
+  const groupRows = (SOCIAL.groups || []).map(g => `<div class="item" data-act="gopen" data-id="${g.id}">
+      <div class="grow"><div class="nm">${g.name}</div>
+        <div class="meta">${(g.members || []).length} member${(g.members || []).length === 1 ? '' : 's'}</div></div>
+      <span class="tag">›</span></div>`).join('');
+
   const social = !signedIn
     ? `<div class="notice">Friends need an account. Sign in from Account and this is where your friends, their requests and your work groups live.</div>`
     : `<div class="sec">Friends${SOCIAL.friends.length ? ' (' + SOCIAL.friends.length + ')' : ''}</div>
@@ -1780,7 +1806,12 @@ function crewHTML(){
        <div class="crewadd"><input id="friendName" type="text" maxlength="24" placeholder="Their name" autocomplete="off" value="${SOCIAL.term || ''}">
          <button class="btn primary" data-act="friendfind">Search</button></div>
        ${resultRows ? `<div class="list" style="margin-top:10px">${resultRows}</div>` : ''}
-       ${(SOCIAL.incoming.length || SOCIAL.outgoing.length) ? `<div class="sec">Requests</div><div class="list">${reqRows}${outRows}</div>` : ''}`;
+       ${(SOCIAL.incoming.length || SOCIAL.outgoing.length) ? `<div class="sec">Requests</div><div class="list">${reqRows}${outRows}</div>` : ''}
+       <div class="sec">Work groups</div>
+       ${(SOCIAL.groups || []).length ? `<div class="list">${groupRows}</div>`
+         : `<div class="empty inline">No work groups yet. Make one for the people you study with.</div>`}
+       <div class="crewadd" style="margin-top:10px"><input id="groupName" type="text" maxlength="40" placeholder="New group name" autocomplete="off">
+         <button class="btn ghost" data-act="gcreate">Create</button></div>`;
 
   return `<div class="notice">Names added here by hand, on this phone only. Friends below are different: they are on your account, so they follow you to another device.</div>
     ${social}
@@ -1921,6 +1952,58 @@ function profileCardHTML(c){
       ? `<div class="list">${c.withWhom.map(n => `<div class="item"><div class="grow"><div class="nm">${n}</div></div></div>`).join('')}</div>`
       : `<div class="empty inline">Nobody added to their crew yet.</div>`}`;
 }
+/* a photo is shrunk before it is sent: the free plan has no file storage, so the
+   image travels inside the message record and must stay small */
+function wireGroup(){
+  const f = $('gPhoto');
+  if (f) f.addEventListener('change', () => {
+    const file = f.files && f.files[0];
+    if (!file || !GROUP) return;
+    (async () => {
+      let dataUrl;
+      try{ dataUrl = await shrinkImage(file, 512); }
+      catch(e){ toast('Could not read that photo'); return; }
+      try{
+        const m = await loadAuth(); const u = ACCOUNT.user; if (!u) return;
+        await m.sendGroupMessage(GROUP.id, u.uid, S.profile.name || u.displayName || '', '', dataUrl);
+      }catch(e){ toast('Photo did not send'); }
+    })();
+  });
+  const box = $('gText');
+  if (box) box.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); box.blur(); box.focus(); document.querySelector('[data-act="gsend"]').click(); } });
+}
+
+function groupHTML(){
+  const g = GROUP;
+  if (!g) return `<div class="empty">Open a work group from Crew.</div>`;
+  const h = ms => ms >= 3600000 ? (Math.round(ms / 360000) / 10) + ' h' : Math.max(1, Math.round(ms / 60000)) + ' min';
+  const me = ACCOUNT.user ? ACCOUNT.user.uid : null;
+  const msgs = GROUP_MSGS.map(m => {
+    const mine = m.from === me;
+    const when = m.at && m.at.toDate ? m.at.toDate().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '';
+    return `<div class="msg${mine ? ' mine' : ''}">
+      ${mine ? '' : `<div class="who">${m.fromName || 'Someone'}</div>`}
+      ${m.image ? `<img src="${m.image}" alt="" style="max-width:100%;border-radius:12px;display:block;margin-bottom:6px">` : ''}
+      ${m.text ? `<div class="txt">${m.text.replace(/</g, '&lt;')}</div>` : ''}
+      <div class="when">${when}</div></div>`;
+  }).join('');
+  return `<div class="notice">A work group is for people who study together. Everyone in it sees the messages and the photos sent here.</div>
+    <div class="sec">Members (${(g.members || []).length})</div>
+    ${GROUP_ERR ? `<div class="notice warn">${GROUP_ERR}</div>` : ''}
+    <div class="sec">Messages</div>
+    <div class="msgs" id="msgs">${msgs || `<div class="empty inline">No messages yet. Say hello.</div>`}</div>
+    <div class="crewadd" style="margin-top:10px">
+      <input id="gText" type="text" maxlength="500" placeholder="Write a message" autocomplete="off" value="${(GROUP_DRAFT || '').replace(/"/g, '&quot;')}">
+      <button class="btn primary" data-act="gsend">Send</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <input id="gPhoto" type="file" accept="image/*" style="display:none" data-act="gphotoinput">
+      <button class="btn ghost grow" data-act="gphoto">Send a photo</button>
+    </div>
+    <div class="sec">Voice</div>
+    <div class="notice">Live voice rooms are not available yet. They need a relay server the project does not have, so nothing here pretends to connect.</div>`;
+}
+
 function friendHTML(){
   const f = FRIEND;
   if (!f) return `<div class="empty">Open a friend from Crew.</div>`;
@@ -2179,9 +2262,14 @@ let ACCOUNT = {user: null, note: '', sync: 'none'};   // sync: none | ok | fail
 /* friends live in Firestore, not on this phone: people/<uid> is the public card,
    requests/<from>_<to> a pending ask, friendships/<a>_<b> the accepted pair */
 let FRIEND = null;
-let SOCIAL = { loaded: false, busy: false, err: '', friends: [], incoming: [], outgoing: [], results: [], term: '' };
+let SOCIAL = { loaded: false, busy: false, err: '', friends: [], incoming: [], outgoing: [], results: [], term: '', groups: [] };
+let GROUP = null;            // the open work group
+let GROUP_MSGS = [];         // its messages, newest last
+let GROUP_UNSUB = null;      // the live listener, closed with the sheet
+let GROUP_ERR = '';
+let GROUP_DRAFT = '';
 let authMod = null;
-const loadAuth = async () => { if (!authMod) authMod = await import('./auth.js?v=5'); return authMod; };
+const loadAuth = async () => { if (!authMod) authMod = await import('./auth.js?v=6'); return authMod; };
 
 function mergeProgress(local, remote){
   if (!remote) return local || {};
@@ -2722,6 +2810,48 @@ document.addEventListener('click', e => {
     if (a === 'account'){ openSheet('account'); return; }
     if (a === 'go'){ openSheet(actEl.dataset.to); return; }
     if (a === 'countryinfo'){ if (sel) openSheet('country'); return; }
+    if (a === 'gcreate'){
+      const box = $('groupName');
+      const nm = box ? box.value.trim() : '';
+      if (!nm){ toast('Give the group a name'); return; }
+      (async () => {
+        try{
+          const m = await loadAuth(); const u = ACCOUNT.user; if (!u) return;
+          const gid = await m.createGroup(nm, u.uid, S.profile.name || u.displayName || '');
+          SOCIAL.loaded = false; await loadSocial(true);
+          const g = (SOCIAL.groups || []).find(x => x.id === gid);
+          if (g){ GROUP = g; openSheet('group'); } else openSheet('crew');
+        }catch(e){
+          toast(/permission|insufficient/i.test(String(e && (e.code || e.message)))
+            ? 'Work groups are not switched on yet' : 'Could not create that group');
+          openSheet('crew');
+        }
+      })();
+      return;
+    }
+    if (a === 'gopen'){
+      const g = (SOCIAL.groups || []).find(x => x.id === actEl.dataset.id);
+      if (g){ GROUP = g; openSheet('group'); }
+      return;
+    }
+    if (a === 'gsend'){
+      const box = $('gText');
+      const txt = box ? box.value.trim() : '';
+      if (!txt || !GROUP){ return; }
+      box.value = '';
+      (async () => {
+        try{
+          const m = await loadAuth(); const u = ACCOUNT.user; if (!u) return;
+          await m.sendGroupMessage(GROUP.id, u.uid, S.profile.name || u.displayName || '', txt, null);
+        }catch(e){ toast('Message did not send'); }
+      })();
+      return;
+    }
+    if (a === 'gphoto'){
+      const f = $('gPhoto');
+      if (f) f.click();
+      return;
+    }
     if (a === 'friendopen'){
       FRIEND = SOCIAL.friends.find(f => f.uid === actEl.dataset.uid) || null;
       if (FRIEND) openSheet('friend');

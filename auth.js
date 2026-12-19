@@ -9,7 +9,8 @@ import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPasswor
          sendPasswordResetEmail, setPersistence,
          browserLocalPersistence } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import { getFirestore, doc, getDoc, setDoc, serverTimestamp,
-         collection, query, where, limit, getDocs, deleteDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
+         collection, query, where, limit, getDocs, deleteDoc, onSnapshot,
+         addDoc, orderBy } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import { getStorage, ref as storageRef, uploadString, getDownloadURL,
          deleteObject } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-storage.js';
 
@@ -187,4 +188,52 @@ export async function myFriends(uid){
       withWhom: (card && card.withWhom) || [] });
   }
   return out;
+}
+
+/* ============ work groups and their messages ============
+   groups/<gid> = {name, ownerUid, members:[uid], createdAt}
+   groups/<gid>/messages/<mid> = {from, fromName, text, image, at}
+   image is a downscaled data URL kept in the message itself: the free plan has no
+   file storage, so a photo travels inside the record. Keep them small. */
+
+export async function createGroup(name, ownerUid, ownerName){
+  init();
+  const nm = (name || '').trim().slice(0, 40);
+  if (!nm) throw new Error('A group needs a name');
+  const ref = await addDoc(collection(db, 'groups'), {
+    name: nm, ownerUid, ownerName: ownerName || '', members: [ownerUid], createdAt: serverTimestamp()
+  });
+  return ref.id;
+}
+
+export async function myGroups(uid){
+  init();
+  const snap = await getDocs(query(collection(db, 'groups'), where('members', 'array-contains', uid)));
+  return snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+}
+
+export async function addToGroup(gid, uid){
+  init();
+  const ref = doc(db, 'groups', gid);
+  const cur = await getDoc(ref);
+  if (!cur.exists()) throw new Error('No such group');
+  const members = cur.data().members || [];
+  if (!members.includes(uid)) members.push(uid);
+  await setDoc(ref, { members }, { merge: true });
+}
+
+export async function sendGroupMessage(gid, from, fromName, text, image){
+  init();
+  const body = { from, fromName: fromName || '', text: (text || '').slice(0, 2000), at: serverTimestamp() };
+  if (image) body.image = image;
+  await addDoc(collection(db, 'groups', gid, 'messages'), body);
+}
+
+/* live messages for one group: returns an unsubscribe function */
+export function watchGroupMessages(gid, cb){
+  init();
+  const q = query(collection(db, 'groups', gid, 'messages'), orderBy('at', 'asc'), limit(200));
+  return onSnapshot(q, snap => {
+    cb(snap.docs.map(d => Object.assign({ id: d.id }, d.data())));
+  }, err => cb([], err));
 }
