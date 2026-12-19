@@ -191,7 +191,19 @@
   .brand .bmark{width:17px;height:17px;color:var(--label);display:block;flex:none}
   .brand .bmark svg{width:100%;height:100%;display:block}
   .hud .grow{flex:1}
-  .navdesk{display:none;align-items:center;gap:2px;margin-left:6px}
+  /* the island carries every destination at every size: on a phone it scrolls
+     sideways rather than hiding anything behind a menu */
+  .navdesk{display:flex;align-items:center;gap:2px;margin-left:6px;min-width:0;
+    overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .navdesk::-webkit-scrollbar{display:none}
+  @media (max-width:460px){
+    .hud{gap:1px;padding:4px 4px 4px 7px}
+    .brand b{display:none}
+    .brand .bmark{width:18px;height:18px}
+    .hud .grow{flex:1 1 auto;min-width:0}
+    .navdesk{margin-left:0;flex:0 0 auto;gap:0;justify-content:flex-start;overflow:visible}
+    .nlink{padding:8px 2px;font-size:10px;letter-spacing:-.03em}
+  }
   .nlink{background:none;border:0;cursor:pointer;color:var(--label-2);font:inherit;
     font-size:13px;font-weight:500;letter-spacing:-.01em;line-height:1;padding:8px 12px;border-radius:999px}
   .nlink:hover{color:var(--label);background:var(--nav-hover)}
@@ -776,7 +788,7 @@
   </nav>
   <div class="grow"></div>
   <div class="chips" id="chips"></div>
-  <button class="iconbtn" id="btnMenu" aria-label="Menu">☰</button>
+  <button class="iconbtn" id="btnMenu" aria-label="Settings"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.09a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1Z"/></svg></button>
 </div>
 
 <div id="hint"></div>
@@ -837,6 +849,6 @@
 <div class="toast" id="toast"></div>
 
 <script src="world.js?v=6"></script>
-<script type="module" src="app.js?v=113"></script>
+<script type="module" src="app.js?v=114"></script>
 </body>
 </html>

@@ -1190,7 +1190,7 @@ function openSheet(kind){
   if (kind === 'profile')   sheetTitle.textContent = 'Profile';
   if (kind === 'week')      sheetTitle.textContent = 'This week';
   if (kind === 'crew')      sheetTitle.textContent = 'Crew';
-  if (kind === 'menu')      sheetTitle.textContent = 'Menu';
+  if (kind === 'menu')      sheetTitle.textContent = 'Settings';
   if (kind === 'account')   sheetTitle.textContent = 'Account';
   if (kind === 'listen')    sheetTitle.textContent = 'Listen';
   sheet.dataset.kind = kind;
@@ -1797,35 +1797,34 @@ function progressHTML(){
     <div class="formula">${h(totalMs())} h studied · ${S.flights} flights · ${done} countries<br>Reach ${fmtNum(S.reach)} km — every landing adds ${STEP} km.</div>`;
 }
 function menuHTML(){
+  /* Settings, not a second navigation menu. Every destination lives in the island;
+     this holds only what has no home there: appearance, profile, the read-only
+     views, where flights start, and the two destructive controls. */
   return `<div class="sec" style="margin-top:4px">Appearance</div>
     <div class="seg">${THEMES.map(([id,label]) => `<button data-theme-set="${id}" class="${currentTheme()===id?'on':''}">${label}</button>`).join('')}</div>
+    <div class="sec">You</div>
     <div class="list">
-    <div class="item" data-act="passport"><div class="grow"><div class="nm">Passport</div>
-      <div class="meta">Every country you landed, with dates</div></div><span class="tag">${Object.keys(S.landed).length}</span></div>
     <div class="item" data-act="profile"><div class="grow"><div class="nm">${profileName() || 'Profile'}</div>
       <div class="meta">Saved on this browser only</div></div><span class="tag">${profileName() ? 'local' : 'set name'}</span></div>
+    <div class="item" data-act="startinfo"><div class="grow"><div class="nm">Start</div>
+      <div class="meta">${startIsChosen() ? 'Flights take off from the country you picked' : 'Flights take off from where you are'} · tap a country, then Start here</div></div><span class="tag">${origin().label}</span></div>
+    <div class="item" data-act="loc"><div class="grow"><div class="nm">Use my real location</div>
+      <div class="meta">Start from where you are now (${S.home.label})</div></div></div>
+    </div>
+    <div class="sec">Reading</div>
+    <div class="list">
     <div class="item" data-act="journey"><div class="grow"><div class="nm">Journey</div>
       <div class="meta">The route ahead, stop by stop</div></div><span class="tag">${Object.keys(S.landed).length}</span></div>
     <div class="item" data-act="progress"><div class="grow"><div class="nm">Progress</div>
       <div class="meta">World share, continents, hours studied</div></div></div>
     <div class="item" data-act="week"><div class="grow"><div class="nm">This week</div>
       <div class="meta">Days, subjects and your best time of day</div></div></div>
-    <div class="item" data-act="crew"><div class="grow"><div class="nm">Crew</div>
-      <div class="meta">Fly together on this device</div></div><span class="tag">${crewList().length}</span></div>
-    <div class="item" data-act="listen"><div class="grow"><div class="nm">Listen</div>
-      <div class="meta">Quran and nasheeds while you fly</div></div><span class="tag">${S.listen ? 'on' : 'off'}</span></div>
-    <div class="item" data-act="list"><div class="grow"><div class="nm">All countries</div>
-      <div class="meta">${C.length} countries · distance and flight time</div></div></div>
-    <div class="item" data-act="startinfo"><div class="grow"><div class="nm">Start</div>
-      <div class="meta">${startIsChosen() ? 'Flights take off from the country you picked' : 'Flights take off from where you are'} · tap a country, then Start here</div></div><span class="tag">${origin().label}</span></div>
-    <div class="item" data-act="account"><div class="grow"><div class="nm">Account</div>
-      <div class="meta">${ACCOUNT.user ? (ACCOUNT.user.displayName || ACCOUNT.user.email || 'signed in') : 'Save your progress and keep it on every device'}</div></div>
-      <span class="tag">${ACCOUNT.user ? (ACCOUNT.sync === 'ok' ? 'saved' : 'not saving') : 'guest'}</span></div>
-    <div class="item" data-act="loc"><div class="grow"><div class="nm">Use my real location</div>
-      <div class="meta">Start from where you are now (${S.home.label})</div></div></div>
+    </div>
+    <div class="sec">Reset</div>
+    <div class="list">
     <div class="item" data-act="reset"><div class="grow"><div class="nm" style="color:var(--danger)">Reset progress</div>
       <div class="meta">Erase every flight and the passport</div></div></div>
-  </div>
+    </div>
   <div class="formula">Great-circle distance from you to the country's capital, ÷ 850 km/h, + 30 min for taxi, climb and descent.<br>
   Flags from flagcdn, country shapes from Natural Earth.</div>`;
 }
