@@ -1584,6 +1584,114 @@ function listenHTML(){
      <div class="row" style="margin-top:14px"><button class="btn ghost block" data-act="listenoff">Turn off</button></div>`;
 }
 
+
+/* ============ first open: the gate ============ */
+/* No account, no entry. Everything behind this stays hidden and unusable until
+   a user is signed in; progress already on this device is merged into the
+   account by adoptAccount, never replaced. */
+const GATE = { busy: false };
+
+function gateEl(){ return document.getElementById('gate'); }
+function gateNote(text, kind){
+  const n = document.getElementById('gNote');
+  if (!n) return;
+  n.textContent = text || '';
+  n.className = 'gnote' + (kind ? ' ' + kind : '');
+}
+function gateBusy(on, label){
+  GATE.busy = !!on;
+  const g = gateEl();
+  if (!g) return;
+  for (const b of g.querySelectorAll('button')) b.disabled = !!on;
+  const signin = g.querySelector('[data-g="signin"]');
+  if (signin) signin.textContent = on && label ? label : 'Sign in';
+}
+function showGate(){
+  const g = gateEl();
+  if (!g) return;
+  g.classList.add('open');
+  document.body.classList.add('gated');
+}
+function hideGate(){
+  const g = gateEl();
+  if (!g) return;
+  g.classList.remove('open');
+  document.body.classList.remove('gated');
+}
+
+/* Firebase speaks in codes; the screen should speak in sentences. */
+function gateReason(e){
+  const code = String((e && e.code) || '');
+  if (/invalid-credential|wrong-password|user-not-found|invalid-login/.test(code))
+    return 'That email and password do not match an account.';
+  if (/invalid-email/.test(code)) return 'That does not look like an email address.';
+  if (/email-already-in-use/.test(code)) return 'That email already has an account. Use Sign in.';
+  if (/weak-password/.test(code)) return 'Use at least 6 characters for the password.';
+  if (/too-many-requests/.test(code)) return 'Too many tries. Wait a minute, then try again.';
+  if (/popup-closed|cancelled-popup|popup-blocked/.test(code)) return 'The Google window closed before it finished. Try again.';
+  if (/network-request-failed/.test(code)) return 'No connection. Check the network and try again.';
+  if (/operation-not-allowed/.test(code)) return 'That sign-in method is not switched on for this app yet.';
+  if (/requires-recent-login/.test(code)) return 'Sign in again to continue.';
+  return (e && e.message) || 'Something went wrong. Try again.';
+}
+
+async function gateAction(kind){
+  if (GATE.busy) return;
+  const email = (document.getElementById('gEmail') || {}).value || '';
+  const pass = (document.getElementById('gPass') || {}).value || '';
+  const mail = email.trim();
+  if (kind === 'email'){
+    const f = document.getElementById('gForm');
+    if (f) f.hidden = false;
+    gateNote('');
+    const el = document.getElementById('gEmail'); if (el) el.focus();
+    return;
+  }
+  if ((kind === 'signin' || kind === 'signup' || kind === 'reset') && !mail){
+    gateNote('Type your email first.', 'bad'); return;
+  }
+  if ((kind === 'signin' || kind === 'signup') && !pass){
+    gateNote('Type your password too.', 'bad'); return;
+  }
+  gateNote(kind === 'google' ? 'Opening Google…' : 'Working…');
+  gateBusy(true, kind === 'signin' ? 'Signing in…' : 'Working…');
+  try{
+    const m = await loadAuth();
+    if (kind === 'google') await m.signInGoogle();
+    else if (kind === 'signin') await m.signInEmail(mail, pass);
+    else if (kind === 'signup'){
+      await m.signUpEmail(mail, pass);
+      gateNote('Account created. If a confirmation email is on its way to ' + mail +
+        ', open it, then sign in.', 'good');
+      gateBusy(false);
+      return;
+    } else if (kind === 'reset'){
+      await m.resetPassword(mail);
+      gateNote('Password reset sent to ' + mail + '. Check the inbox, then sign in.', 'good');
+      gateBusy(false);
+      return;
+    }
+    gateNote('Signed in. Loading your record…', 'good');
+  }catch(e){
+    gateNote(gateReason(e), 'bad');
+    gateBusy(false);
+  }
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-g]');
+  if (b){ e.preventDefault(); gateAction(b.dataset.g); }
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const t = e.target;
+  if (!t || !t.id || (t.id !== 'gEmail' && t.id !== 'gPass')) return;
+  e.preventDefault();
+  gateAction('signin');
+});
+
+showGate();
+
 /* ============ account: real sign-in, guest still works ============ */
 let ACCOUNT = {user: null, note: '', sync: 'none'};   // sync: none | ok | fail
 let authMod = null;
@@ -1697,7 +1805,8 @@ async function accountAction(kind){
       if (pass.length < 6) return toast('Use at least 6 characters for the password');
       await m.signUpEmail(email, pass);
     } else if (kind === 'signout'){
-      await m.signOutNow(); ACCOUNT.user = null; ACCOUNT.note = ''; ACCOUNT.sync = 'none'; openSheet('account'); return;
+      await m.signOutNow(); ACCOUNT.user = null; ACCOUNT.note = ''; ACCOUNT.sync = 'none';
+      closeSheet(); showGate(); return;
     }
     // onAuthStateChanged in auth.js fires and adoptAccount runs from the listener
     toast('Signed in');
@@ -2106,7 +2215,8 @@ resize();
 render();
 requestAnimationFrame(animate);
 // accounts are loaded lazily so a blocked CDN can never stop the app from flying
-loadAuth().then(m => { m.init(); m.onUser(u => adoptAccount(u)); }).catch(() => {});
+loadAuth().then(m => { m.init(); m.onUser(u => { adoptAccount(u).then(() => { if (ACCOUNT.user) hideGate(); }); }); })
+  .catch(e => gateNote('Could not reach the sign-in service. Check the connection and reload.', 'bad'));
 if (S.active && S.active.exam && S.active.running && Date.now() - (S.active.hb || 0) > EXAM_GRACE_MS){
   S.active = null; save(); sel = null; render();
   setTimeout(() => toast('Exam flight lost — you left the page'), 1000);
