@@ -631,7 +631,14 @@ function renderChips(){ chipsEl.innerHTML = ''; }
 function wireSubjFade(){
   const sb = document.querySelector('.subjbar');
   if (!sb) return;
-  const upd = () => sb.classList.toggle('at-end', sb.scrollLeft + sb.clientWidth >= sb.scrollWidth - 2);
+  const upd = () => {
+    const noScroll = sb.scrollWidth <= sb.clientWidth + 1;
+    const atStart = sb.scrollLeft <= 2;
+    const atEnd = sb.scrollLeft + sb.clientWidth >= sb.scrollWidth - 2;
+    sb.classList.toggle('nofade', noScroll);
+    sb.classList.toggle('at-end', !noScroll && atEnd);
+    sb.classList.toggle('mid', !noScroll && !atStart && !atEnd);
+  };
   sb.addEventListener('scroll', upd, {passive:true});
   requestAnimationFrame(upd);
   setTimeout(upd, 60);
