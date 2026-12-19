@@ -1095,13 +1095,13 @@ function crewHTML(){
         <div class="sec">Add someone</div>
         <div class="crewadd"><input id="crewName" type="text" maxlength="16" placeholder="Their name" autocomplete="off">
           <button class="btn primary" data-act="crewadd">Add</button></div>
-        <div class="sec">Crew totals</div>
-        <div class="stats3">
-          <div><b>${h(totalMs())}</b><span>hours together</span></div>
-          <div><b>${Object.keys(S.landed).length}</b><span>flights</span></div>
-          <div><b>${st.days}</b><span>day streak</span></div>
-        </div>
       </div>
+    </div>
+    <div class="sec">Crew totals</div>
+    <div class="stats3">
+      <div><b>${h(totalMs())}</b><span>hours together</span></div>
+      <div><b>${Object.keys(S.landed).length}</b><span>flights</span></div>
+      <div><b>${st.days}</b><span>day streak</span></div>
     </div>
     <div class="formula">Pick who is flying on the country card before you start.<br>Everyone here flies the same globe and the same passport, on this device.<br>Reach ${fmtNum(S.reach)} km · ${Object.keys(S.landed).length} countries landed.</div>`;
 }
