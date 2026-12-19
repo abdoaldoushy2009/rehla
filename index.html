@@ -232,6 +232,12 @@
   #hint{position:fixed;left:0;right:0;top:calc(60px + env(safe-area-inset-top));text-align:center;
     font-size:13px;color:var(--label-3);pointer-events:none;transition:opacity .4s;z-index:5}
 
+  /* ---------- background player (Listen) ---------- */
+  /* the player is a real, tiny, always-present box: hiding it or removing it
+     from the page is what stops a browser playing audio in the background */
+  #bgPlayer{position:fixed;right:0;bottom:0;width:2px;height:2px;overflow:hidden;opacity:.01;pointer-events:none;z-index:1}
+  #bgPlayer iframe{width:320px;height:180px;border:0;display:block}
+  .nowbar{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:var(--surface);margin:10px 0 6px}
   /* ---------- bottom sheet ---------- */
   .panel{position:fixed;left:0;right:0;bottom:0;z-index:15;padding:0 8px calc(8px + env(safe-area-inset-bottom))}
   html[data-theme="glass"] .card,html[data-theme="glass"] .sheet .body,html[data-theme="glass"] .modal .box{
@@ -650,6 +656,14 @@
     .crewcols .colB .sec:first-child{margin-top:8px}
     .crewrow{padding:9px 12px}
     .sheet[data-kind="crew"] .sec{margin:14px 4px 7px}
+    /* group sheet: members and the conversation side by side on a wide window */
+    .sheet[data-kind="group"] .content{padding:0 max(24px, calc((100% - 1000px) / 2)) 40px}
+    .sheet[data-kind="group"] header.bar{max-width:1000px;margin:0 auto}
+    .sheet[data-kind="group"] .notice{margin-top:0}
+    .gcols{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:0 40px;align-items:start}
+    .gcols .colB{border-left:1px solid var(--sep);padding-left:40px;min-height:52vh}
+    .gcols .colB .sec:first-child{margin-top:8px}
+    .sheet[data-kind="group"] .sec{margin:14px 4px 7px}
     /* account: a real wide layout, not a phone column on a monitor */
     .sheet[data-kind="account"] .content{padding:0 max(28px, calc((100% - 1060px) / 2)) 56px}
     .sheet[data-kind="account"] header.bar{max-width:1060px}
@@ -860,8 +874,10 @@
 
 <div class="modal" id="modal"><div class="backdrop" data-close="1"></div><div class="box" id="modalBox"></div></div>
 <div class="toast" id="toast"></div>
+<div id="bgPlayer" aria-hidden="true"><iframe id="bgFrame" title="" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" frameborder="0"></iframe></div>
+
 
 <script src="world.js?v=6"></script>
-<script type="module" src="app.js?v=121"></script>
+<script type="module" src="app.js?v=122"></script>
 </body>
 </html>

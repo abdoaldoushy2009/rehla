@@ -43,6 +43,108 @@ function publicCard(){
   };
 }
 
+/* ---- the share card: the journey drawn as a picture ----
+   Drawn here rather than screenshotted so it exports clean at any size. */
+let SHARE_URL = '';
+function shareFacts(){
+  const c = publicCard();
+  const landed = Object.keys(S.landed || {}).length;
+  const flights = S.flights || 0;
+  return { hours: c.hours, level: c.level, bestStreak: c.bestStreak, landed, flights,
+           reach: Math.round(S.reach || 0) };
+}
+function drawShareCard(){
+  const f = shareFacts();
+  const W = 1200, H = 630;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const F = (w, sz) => `${w} ${sz}px -apple-system, "SF Pro Display", "Helvetica Neue", Segoe UI, Roboto, sans-serif`;
+
+  g.fillStyle = '#05070c'; g.fillRect(0, 0, W, H);
+  /* one long arc, the flight path, with a lit plane at its end */
+  g.strokeStyle = 'rgba(120,180,255,.22)'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(-40, 520); g.bezierCurveTo(340, 300, 760, 250, 1240, 120); g.stroke();
+  g.strokeStyle = 'rgba(120,180,255,.10)';
+  g.beginPath(); g.moveTo(-40, 600); g.bezierCurveTo(360, 430, 780, 400, 1240, 300); g.stroke();
+  g.fillStyle = '#7ab6ff';
+  g.beginPath(); g.arc(1046, 196, 7, 0, Math.PI * 2); g.fill();
+
+  /* wordmark */
+  g.fillStyle = 'rgba(255,255,255,.55)'; g.font = F(600, 22);
+  g.letterSpacing = '6px';
+  g.fillText('REHLA', 72, 92);
+  g.letterSpacing = '0px';
+
+  /* the number that matters */
+  g.fillStyle = '#ffffff'; g.font = F(800, 190);
+  g.fillText(String(f.hours), 64, 320);
+  const wHours = g.measureText(String(f.hours)).width;
+  g.fillStyle = 'rgba(255,255,255,.55)'; g.font = F(600, 30);
+  g.fillText('hours', 64 + wHours + 18, 318);
+
+  g.fillStyle = 'rgba(255,255,255,.72)'; g.font = F(500, 32);
+  g.fillText('studied in the air', 68, 372);
+
+  /* three real numbers */
+  const row = [
+    [String(f.landed), f.landed === 1 ? 'country landed' : 'countries landed'],
+    [String(f.bestStreak), f.bestStreak === 1 ? 'day streak' : 'day streak'],
+    ['Lv ' + f.level, 'level']
+  ];
+  let x = 68;
+  for (const [big, small] of row){
+    g.fillStyle = '#ffffff'; g.font = F(700, 44);
+    g.fillText(big, x, 476);
+    g.fillStyle = 'rgba(255,255,255,.50)'; g.font = F(500, 20);
+    g.fillText(small, x, 504);
+    x += 210;
+  }
+
+  g.fillStyle = 'rgba(255,255,255,.34)'; g.font = F(500, 20);
+  g.fillText('abdoaldoushy2009.github.io/rehla', 68, 580);
+  return c;
+}
+async function buildShare(){
+  try{
+    const c = drawShareCard();
+    SHARE_URL = c.toDataURL('image/png');
+  }catch(e){ SHARE_URL = ''; }
+}
+function shareHTML(){
+  const f = shareFacts();
+  return `<div class="sub" style="margin:0 4px 10px">This is what gets shared: your own numbers, nothing made up.</div>
+    ${SHARE_URL ? `<img src="${SHARE_URL}" alt="Your journey card" style="width:100%;border-radius:16px;display:block;box-shadow:var(--shadow)">`
+      : `<div class="empty inline">Drawing your card…</div>`}
+    <div class="row" style="margin-top:14px">
+      <button class="btn primary grow" data-act="sharesend">Share</button>
+      <button class="btn ghost grow" data-act="sharesave">Save image</button>
+    </div>
+    <div class="formula">Share opens your phone's own sheet, so it goes straight into WhatsApp or LinkedIn. Save puts the picture in your photos.</div>`;
+}
+function shareFile(){
+  const bin = atob((SHARE_URL || '').split(',')[1] || '');
+  const buf = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+  return new File([buf], 'rehla.png', { type: 'image/png' });
+}
+async function shareSend(){
+  if (!SHARE_URL){ toast('Your card is still drawing'); return; }
+  const file = shareFile();
+  if (navigator.canShare && navigator.canShare({ files: [file] })){
+    try{ await navigator.share({ files: [file], title: 'My Rehla journey', text: 'Studying as a flight.' }); return; }
+    catch(e){ if (String(e && e.name) === 'AbortError') return; }
+  }
+  shareSave();
+  toast('Saved the picture - attach it in WhatsApp or LinkedIn');
+}
+function shareSave(){
+  if (!SHARE_URL){ toast('Your card is still drawing'); return; }
+  const a = document.createElement('a');
+  a.href = SHARE_URL; a.download = 'rehla.png';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
 function queuePush(){
   if (!SYNC_UID) return;
   clearTimeout(PUSH_T);
@@ -1218,6 +1320,7 @@ function openSheet(kind){
   if (kind === 'group')     sheetTitle.textContent = (GROUP && GROUP.name) || 'Work group';
   if (kind === 'account')   sheetTitle.textContent = 'Account';
   if (kind === 'listen')    sheetTitle.textContent = 'Listen';
+  if (kind === 'share')     sheetTitle.textContent = 'Share your journey';
   sheet.dataset.kind = kind;
   const body = kind === 'countries' ? listHTML()
     : kind === 'passport' ? passportHTML()
@@ -1227,12 +1330,16 @@ function openSheet(kind){
     : kind === 'crew' ? crewHTML()
     : kind === 'profile' ? profileHTML()
     : kind === 'account' ? accountHTML()
+    : kind === 'share' ? shareHTML()
     : kind === 'listen' ? listenHTML()
     : kind === 'country' ? countryHTML() : kind === 'friend' ? friendHTML() : kind === 'group' ? groupHTML() : navHTML();
   /* every section is a page: a large title that scrolls away, and the bar
      title that takes its place once the page is scrolled */
   sheetContent.innerHTML = `<h1 class="ltitle">${sheetTitle.textContent}</h1>` + body;
   if (kind === 'account') setTimeout(wireAccount, 0);
+  if (kind === 'share' && !SHARE_URL){
+    buildShare().then(() => { if (sheet.dataset.kind === 'share') openSheet('share'); });
+  }
   if (kind === 'group') setTimeout(wireGroup, 0);
   if (kind === 'group' && GROUP && ACCOUNT.user){
     if (GROUP_UNSUB){ try{ GROUP_UNSUB(); }catch(e){} GROUP_UNSUB = null; }
@@ -1248,6 +1355,9 @@ function openSheet(kind){
         });
       }catch(e){ GROUP_ERR = 'Could not open this group.'; }
     })();
+  }
+  if ((kind === 'crew' || kind === 'group') && ACCOUNT.user && !SOCIAL.loaded && !SOCIAL.busy){
+    loadSocial().then(() => { if (sheet.dataset.kind === kind) openSheet(kind); });
   }
   if (kind === 'crew' && ACCOUNT.user && !SOCIAL.loaded && !SOCIAL.busy){
     loadSocial().then(() => { if (sheet.dataset.kind === 'crew') openSheet('crew'); });
@@ -1987,21 +2097,40 @@ function groupHTML(){
       ${m.text ? `<div class="txt">${m.text.replace(/</g, '&lt;')}</div>` : ''}
       <div class="when">${when}</div></div>`;
   }).join('');
+  const members = g.members || [];
+  const nameOf = uid => uid === me ? 'You' : ((SOCIAL.friends || []).find(f => f.uid === uid) || {}).name || 'Traveller';
+  const memberRows = members.map(uid => `<div class="item">
+      <div class="grow"><div class="nm">${nameOf(uid)}</div></div></div>`).join('');
+  const addable = (SOCIAL.friends || []).filter(f => members.indexOf(f.uid) === -1);
+  const addRows = addable.map(f => `<div class="item">
+      <span class="flagbox" style="width:34px;height:34px;border-radius:50%;overflow:hidden">${face(f)}</span>
+      <div class="grow"><div class="nm">${f.name || 'Traveller'}</div></div>
+      <button class="btn ghost sm" data-act="gadd" data-uid="${f.uid}" data-name="${(f.name || '').replace(/"/g, '')}">Add</button></div>`).join('');
   return `<div class="notice">A work group is for people who study together. Everyone in it sees the messages and the photos sent here.</div>
-    <div class="sec">Members (${(g.members || []).length})</div>
-    ${GROUP_ERR ? `<div class="notice warn">${GROUP_ERR}</div>` : ''}
-    <div class="sec">Messages</div>
-    <div class="msgs" id="msgs">${msgs || `<div class="empty inline">No messages yet. Say hello.</div>`}</div>
-    <div class="crewadd" style="margin-top:10px">
-      <input id="gText" type="text" maxlength="500" placeholder="Write a message" autocomplete="off" value="${(GROUP_DRAFT || '').replace(/"/g, '&quot;')}">
-      <button class="btn primary" data-act="gsend">Send</button>
-    </div>
-    <div class="row" style="margin-top:8px">
-      <input id="gPhoto" type="file" accept="image/*" style="display:none" data-act="gphotoinput">
-      <button class="btn ghost grow" data-act="gphoto">Send a photo</button>
-    </div>
-    <div class="sec">Voice</div>
-    <div class="notice">Live voice rooms are not available yet. They need a relay server the project does not have, so nothing here pretends to connect.</div>`;
+    <div class="gcols">
+      <div class="colA">
+        <div class="sec">Members (${members.length})</div>
+        <div class="list">${memberRows}</div>
+        <div class="sec">Add someone</div>
+        ${addRows ? `<div class="list">${addRows}</div>`
+          : `<div class="empty inline">${(SOCIAL.friends || []).length ? 'Everyone you are friends with is already in this group.' : 'Add a friend in Crew first, then you can put them in a group.'}</div>`}
+      </div>
+      <div class="colB">
+        ${GROUP_ERR ? `<div class="notice warn">${GROUP_ERR}</div>` : ''}
+        <div class="sec">Messages</div>
+        <div class="msgs" id="msgs">${msgs || `<div class="empty inline">No messages yet. Say hello.</div>`}</div>
+        <div class="crewadd" style="margin-top:10px">
+          <input id="gText" type="text" maxlength="500" placeholder="Write a message" autocomplete="off" value="${(GROUP_DRAFT || '').replace(/"/g, '&quot;')}">
+          <button class="btn primary" data-act="gsend">Send</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <input id="gPhoto" type="file" accept="image/*" style="display:none" data-act="gphotoinput">
+          <button class="btn ghost grow" data-act="gphoto">Send a photo</button>
+        </div>
+        <div class="sec">Voice</div>
+        <div class="notice">Live voice rooms are not available yet. They need a relay server the project does not have, so nothing here pretends to connect.</div>
+      </div>
+    </div>`;
 }
 
 function friendHTML(){
@@ -2081,8 +2210,46 @@ const ytId = (url) => {
 };
 const listenLinks = () => (S.listenLinks || []).filter(x => x && x.id);
 const listenSrc = x => x.kind === 'playlist'
-  ? `https://www.youtube-nocookie.com/embed/videoseries?list=${x.id}&rel=0&modestbranding=1`
-  : `https://www.youtube-nocookie.com/embed/${x.id}?rel=0&modestbranding=1`;
+  ? `https://www.youtube-nocookie.com/embed/videoseries?list=${x.id}&rel=0&modestbranding=1&playsinline=1&enablejsapi=1`
+  : `https://www.youtube-nocookie.com/embed/${x.id}?rel=0&modestbranding=1&playsinline=1&enablejsapi=1`;
+
+/* ---- Listen: one player that outlives the screen ----
+   The player lives in the page, not in the Listen screen, so closing the screen
+   never tears it down. Everything here is best-effort: what a phone browser
+   allows is decided by the browser, not by us. */
+let NOW = (S.listenNow && S.listenNow.id) ? S.listenNow : null;
+function playerFrame(){ return document.getElementById('bgFrame'); }
+function playerCmd(func){
+  const f = playerFrame();
+  if (!f || !f.contentWindow) return;
+  try{ f.contentWindow.postMessage(JSON.stringify({ event:'command', func, args:[] }), '*'); }catch(e){}
+}
+function playNow(x){
+  const f = playerFrame();
+  if (!f || !x) return;
+  NOW = { kind: x.kind, id: x.id, title: x.title || '' };
+  S.listenNow = NOW; save();
+  f.src = listenSrc(x) + '&autoplay=1';
+  setMediaSession(NOW);
+}
+function stopNow(){
+  const f = playerFrame();
+  if (f) f.src = 'about:blank';
+  NOW = null; S.listenNow = null; save();
+  if ('mediaSession' in navigator){ try{ navigator.mediaSession.metadata = null; }catch(e){} }
+}
+/* the lock screen and the headphone buttons, where the browser lets a page set them */
+function setMediaSession(x){
+  if (!('mediaSession' in navigator)) return;
+  try{
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: x.title || 'Listen', artist: 'Rehla', album: 'Study flight'
+    });
+    navigator.mediaSession.setActionHandler('play', () => playerCmd('playVideo'));
+    navigator.mediaSession.setActionHandler('pause', () => playerCmd('pauseVideo'));
+    navigator.mediaSession.setActionHandler('stop', () => { playerCmd('stopVideo'); });
+  }catch(e){}
+}
 
 function listenHTML(){
   if (!S.listen) return `<div class="sec">Off</div>
@@ -2091,23 +2258,25 @@ function listenHTML(){
      <div class="formula">Any YouTube link you add plays here while you fly.</div>`;
 
   const links = listenLinks();
-  const card = (x, i) => `<div style="padding:14px">
-      <div class="row" style="gap:8px;align-items:center;margin-bottom:10px">
-        <div class="grow"><div class="nm" style="font-size:15px;font-weight:700">${x.title || (x.kind === 'playlist' ? 'YouTube playlist' : 'YouTube video')}</div></div>
-        <button class="sharelink" data-act="listenrm" data-id="${x.id}" aria-label="Remove">✕</button>
-      </div>
-      <iframe src="${listenSrc(x)}" width="100%" height="215" frameborder="0" loading="lazy"
-        title="${x.title || 'YouTube'}"
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-        referrerpolicy="strict-origin-when-cross-origin"
-        style="border:0;border-radius:12px;display:block;background:#000"></iframe></div>`;
+  const playingId = NOW ? NOW.id : null;
+  const card = (x, i) => `<div class="item">
+      <div class="grow"><div class="nm">${x.title || (x.kind === 'playlist' ? 'YouTube playlist' : 'YouTube video')}</div>
+        <div class="meta">${x.kind === 'playlist' ? 'Playlist' : 'Video'}</div></div>
+      ${x.id === playingId
+        ? `<span class="tag">Playing</span>`
+        : `<button class="btn ghost sm" data-act="listenplay" data-id="${x.id}">Play</button>`}
+      <button class="sharelink" data-act="listenrm" data-id="${x.id}" aria-label="Remove">✕</button></div>`;
 
-  return `<div class="sec">Add a link</div>
+  return `${NOW ? `<div class="nowbar">
+      <div class="grow"><div class="nm">${NOW.title || 'Playing'}</div>
+        <div class="meta">Keeps playing when you leave this screen</div></div>
+      <button class="btn ghost sm" data-act="listenstop">Stop</button></div>` : ''}
+    <div class="sec">Add a link</div>
     <div class="crewadd"><input id="ytUrl" type="url" inputmode="url" placeholder="Paste a YouTube link" autocomplete="off">
       <button class="btn primary" data-act="listenadd">Add</button></div>
-    <div class="sub" style="margin:8px 4px 0">A video or a whole playlist. It plays here while you study.</div>
+    <div class="sub" style="margin:8px 4px 0">A video or a whole playlist. Once it starts it keeps playing while you study.</div>
     ${links.length
-      ? `<div class="sec">Playing</div><div class="list" style="display:block">${links.map(card).join('<div style="height:.5px;background:var(--sep);margin:0 14px"></div>')}</div>`
+      ? `<div class="sec">Your music</div><div class="list">${links.map(card).join('')}</div>`
       : `<div class="empty inline" style="margin-top:14px">Nothing added yet. Paste a link above and it shows up here.</div>`}
     <div class="row" style="margin-top:14px"><button class="btn ghost block" data-act="listenoff">Turn off</button></div>`;
 }
@@ -2479,6 +2648,7 @@ function accountHTML(){
   <div class="sec">Your public card</div>
   <div class="sub" style="margin:0 4px 6px">What anyone signed in can see about you.</div>
   ${profileCardHTML(publicCard())}
+  <div class="row" style="margin-top:10px"><button class="btn ghost block" data-act="shareopen">Share your journey</button></div>
 
   <div class="row" style="margin-top:12px"><button class="btn ghost block" data-act="signout">Sign out</button></div>
   <div class="formula">${ok
@@ -2547,6 +2717,15 @@ function fallbackInner(size, nm){
         fill="none" stroke="var(--on-accent)" stroke-width="1.8" stroke-linejoin="round"
         stroke-linecap="round"><path d="M21 3 3 10.5l7 3 3 7L21 3Z"/></svg>`;
 }
+/* one person's face: their photo if they have one, otherwise the first letter
+   of their name on a soft disc. Used wherever a friend is listed. */
+function face(p){
+  const src = (p && p.photo) || '';
+  const nm = (p && p.name) || 'Traveller';
+  if (src) return `<img src="${src}" alt="" style="width:100%;height:100%;object-fit:cover;display:block">`;
+  return `<span style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:var(--fill-2);font-weight:700;font-size:14px;color:var(--label-2)">${(nm[0] || 'T').toUpperCase()}</span>`;
+}
+
 function avatarHTML(size){
   size = size || 84;
   const nm = profileName().trim(), photo = profilePhoto();
@@ -2829,6 +3008,23 @@ document.addEventListener('click', e => {
       })();
       return;
     }
+    if (a === 'gadd'){
+      const auid = actEl.dataset.uid;
+      if (!auid || !GROUP) return;
+      (async () => {
+        try{
+          const m = await loadAuth(); const u = ACCOUNT.user; if (!u) return;
+          await m.addToGroup(GROUP.id, auid);
+          const groups = await m.myGroups(u.uid);
+          SOCIAL.groups = groups;
+          const g2 = groups.find(x => x.id === GROUP.id); if (g2) GROUP = g2;
+          openSheet('group');
+        }catch(e){
+          toast(/permission|insufficient/i.test(String(e && (e.code || e.message))) ? 'Only members can add people' : 'Could not add them');
+        }
+      })();
+      return;
+    }
     if (a === 'gopen'){
       const g = (SOCIAL.groups || []).find(x => x.id === actEl.dataset.id);
       if (g){ GROUP = g; openSheet('group'); }
@@ -2865,6 +3061,18 @@ document.addEventListener('click', e => {
       if (list.some(x => x.id === parsed.id)){ toast('Already added'); return; }
       S.listenLinks = list.concat([{ kind: parsed.kind, id: parsed.id, title: '', at: Date.now() }]);
       save(); openSheet('listen');
+      return;
+    }
+    if (a === 'shareopen'){ SHARE_URL = ''; openSheet('share'); return; }
+    if (a === 'sharesend'){ shareSend(); return; }
+    if (a === 'sharesave'){ shareSave(); return; }
+    if (a === 'listenplay'){
+      const x = listenLinks().find(y => y.id === actEl.dataset.id);
+      if (x){ playNow(x); openSheet('listen'); }
+      return;
+    }
+    if (a === 'listenstop'){
+      stopNow(); openSheet('listen');
       return;
     }
     if (a === 'listenrm'){
