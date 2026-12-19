@@ -16,7 +16,7 @@ const SUBJECT_COLORS = {
 };
 const subjColor = n => SUBJECT_COLORS[n] || '#0a84ff';
 const fresh = () => ({home:{...HOME0}, landed:{}, reach:BASE_REACH, flights:0, sessions:[], partial:{}, subject:'General',
-                      daily:null, active:null, streak:0, lastDay:null, bestStreak:0, profile:{name:''}, exam:false});
+                      daily:null, active:null, streak:0, lastDay:null, bestStreak:0, profile:{name:''}, exam:false, crew:null});
 let S = (()=>{ try{ const r = localStorage.getItem(STORE); return r ? Object.assign(fresh(), JSON.parse(r)) : fresh(); }catch(e){ return fresh(); } })();
 if (S.home && Math.abs(S.home.lat - HOME0.lat) < 0.01 && Math.abs(S.home.lon - HOME0.lon) < 0.01) S.home = {...HOME0};
 const save = ()=>{ try{ localStorage.setItem(STORE, JSON.stringify(S)); }catch(e){} };
@@ -654,6 +654,9 @@ function renderPanel(){
       ${part > 0 && !isLanded ? `<div class="bar"><i style="width:${Math.min(100, part/(c.mins*60000)*100).toFixed(1)}%"></i></div>` : ''}
       <div class="sub">${isLanded ? 'Already in your passport' : reachable ? 'Study time for this flight' : 'Beyond your reach'}</div>
       ${!isLanded && reachable ? `<div class="subjbar">${SUBJECTS.map(x => `<button class="subj ${S.subject===x?'on':''}" style="--c:${subjColor(x)}" data-act="sub" data-sub="${x}">${x}</button>`).join('')}</div>
+      ${crewList().length > 1 ? `<div class="whofly"><span class="wf-label">Flying as</span>
+        ${crewList().map(m => `<button class="wfchip ${crewActive().id === m.id ? 'on' : ''}" data-act="crewset" data-id="${m.id}"
+          style="--c:${m.color}">${m.name}</button>`).join('')}</div>` : ''}
       <div class="examrow"><div class="grow"><div class="nm">Exam mode</div>
         <div class="meta">No pausing. Leaving the page loses the flight.</div></div>
         <button class="switch ${S.exam?'on':''}" data-act="exam" aria-label="Exam mode"><i></i></button></div>` : ''}
@@ -732,7 +735,7 @@ function beginFlight(id){
   if (S.daily && S.daily.id === id && S.daily.date === dayKey() && S.daily.state === 'open') S.daily.state = 'started';
   sel = c;
   S.active = {id, startedAt: Date.now(), base: S.partial[id] || 0, running: true, target: c.mins * 60000,
-              sub: S.subject || 'General', exam: !!S.exam, hb: Date.now()};
+              sub: S.subject || 'General', exam: !!S.exam, hb: Date.now(), mid: crewActive().id};
   S.exam = false;   /* exam mode is per flight: a later flight must not start unpausable by surprise */
   askNotify();
   save(); requestFreeze(); render(); startFacts(c);
@@ -746,7 +749,7 @@ function commit(a){
   const delta = Math.max(0, e - (a.base || 0));
   if (delta > 500){
     S.partial[a.id] = (S.partial[a.id] || 0) + delta;
-    S.sessions.push({t: Date.now(), ms: delta, id: a.id, sub: a.sub || 'General'});
+    S.sessions.push({t: Date.now(), ms: delta, id: a.id, sub: a.sub || 'General', mid: a.mid || 'me'});
     a.base = S.partial[a.id]; a.startedAt = Date.now();
   }
   return delta;
@@ -772,7 +775,7 @@ function land(){
   commit(a);
   S.active = null;
   if (c){
-    S.landed[c.id] = {at: Date.now(), mins: c.mins, km: c.dist, sub: a.sub || 'General'};
+    S.landed[c.id] = {at: Date.now(), mins: c.mins, km: c.dist, sub: a.sub || 'General', mid: a.mid || 'me'};
     delete S.partial[c.id];
     S.reach += STEP; S.flights++;
     if (S.daily && S.daily.id === c.id && S.daily.date === dayKey()){ S.streak++; S.daily.state = 'done'; }
@@ -865,12 +868,14 @@ function openSheet(kind){
   if (kind === 'journey')   sheetTitle.textContent = 'Journey';
   if (kind === 'profile')   sheetTitle.textContent = 'Profile';
   if (kind === 'week')      sheetTitle.textContent = 'This week';
+  if (kind === 'crew')      sheetTitle.textContent = 'Crew';
   if (kind === 'menu')      sheetTitle.textContent = 'Menu';
   sheetContent.innerHTML = kind === 'countries' ? listHTML()
     : kind === 'passport' ? passportHTML()
     : kind === 'progress' ? progressHTML()
     : kind === 'journey' ? journeyHTML()
     : kind === 'week' ? weekHTML()
+    : kind === 'crew' ? crewHTML()
     : kind === 'profile' ? profileHTML()
     : menuHTML();
   sheet.classList.add('open');
@@ -1047,6 +1052,53 @@ function weekHTML(){
     <div class="formula">${count} session${count === 1 ? '' : 's'} in the last 7 days · ${h(curMs)} h studied</div>`;
 }
 
+
+/* ============ crew: a group flight on this device, no accounts ============ */
+function crewList(){
+  if (!S.crew) S.crew = { members: [], active: 'me' };
+  if (!Array.isArray(S.crew.members)) S.crew.members = [];
+  const me = { id: 'me', name: profileName() || 'You', color: '#0a84ff' };
+  return [me].concat(S.crew.members.map((m, i) => ({ id: m.id, name: m.name,
+    color: CREW_COLORS[i % CREW_COLORS.length] })));
+}
+const CREW_COLORS = ['#ff9f0a', '#30d158', '#bf5af2', '#ff375f', '#64d2ff', '#ffd60a'];
+function crewActive(){ const id = (S.crew && S.crew.active) || 'me'; return crewList().find(m => m.id === id) || crewList()[0]; }
+function crewStats(){
+  const mem = crewList(), rows = [];
+  for (const m of mem){
+    let ms = 0, flights = 0;
+    for (const x of S.sessions || []){ const mid = x.mid || 'me'; if (mid === m.id) ms += x.ms; }
+    for (const id in S.landed){ if ((S.landed[id].mid || 'me') === m.id) flights++; }
+    if (S.active && S.active.running && (S.active.mid || 'me') === m.id) ms += Math.max(0, elapsed() - (S.active.base || 0));
+    rows.push({ m, ms, flights });
+  }
+  return rows;
+}
+function crewHTML(){
+  const rows = crewStats().sort((a, b) => b.ms - a.ms);
+  const st = streakInfo();
+  const h = ms => ms >= 36000000 ? Math.round(ms / 3600000) : (ms / 3600000).toFixed(1);
+  const list = rows.map(r => `<div class="crewrow">
+      <span class="crewdot" style="background:${r.m.color}"></span>
+      <div class="grow"><div class="nm">${r.m.name}${r.m.id === 'me' ? ' <em>· this phone</em>' : ''}</div>
+        <div class="meta">${r.flights} flight${r.flights === 1 ? '' : 's'} · ${h(r.ms)} h</div></div>
+      ${r.m.id === 'me' ? '' : `<button class="crewx" data-act="crewdel" data-id="${r.m.id}" aria-label="Remove ${r.m.name}">✕</button>`}
+    </div>`).join('');
+  return `<div class="notice">A crew on this device. Names are added here by hand and nothing leaves this phone. Flying together across different phones needs accounts and a server — that part is not built.</div>
+    <div class="sec">Crew</div>
+    ${list}
+    <div class="sec">Add someone</div>
+    <div class="crewadd"><input id="crewName" type="text" maxlength="16" placeholder="Their name" autocomplete="off">
+      <button class="btn primary" data-act="crewadd">Add</button></div>
+    <div class="sec">Crew totals</div>
+    <div class="stats3">
+      <div><b>${h(totalMs())}</b><span>hours together</span></div>
+      <div><b>${Object.keys(S.landed).length}</b><span>flights</span></div>
+      <div><b>${st.days}</b><span>day streak</span></div>
+    </div>
+    <div class="formula">Pick who is flying on the country card before you start.<br>Everyone here flies the same globe and the same passport, on this device.<br>Reach ${fmtNum(S.reach)} km · ${Object.keys(S.landed).length} countries landed.</div>`;
+}
+
 /* ============ badges and month comparison ============ */
 function badges(){
   const hrs = totalMs() / 3600000, ctry = Object.keys(S.landed).length, st = streakInfo();
@@ -1159,6 +1211,8 @@ function menuHTML(){
       <div class="meta">World share, continents, hours studied</div></div></div>
     <div class="item" data-act="week"><div class="grow"><div class="nm">This week</div>
       <div class="meta">Days, subjects and your best time of day</div></div></div>
+    <div class="item" data-act="crew"><div class="grow"><div class="nm">Crew</div>
+      <div class="meta">Fly together on this device</div></div><span class="tag">${crewList().length}</span></div>
     <div class="item" data-act="list"><div class="grow"><div class="nm">All countries</div>
       <div class="meta">${C.length} countries · distance and flight time</div></div></div>
     <div class="item" data-act="loc"><div class="grow"><div class="nm">Use my location</div>
@@ -1314,6 +1368,25 @@ document.addEventListener('click', e => {
     if (a === 'progress') return openSheet('progress');
     if (a === 'journey') return openSheet('journey');
     if (a === 'week') return openSheet('week');
+    if (a === 'crew') return openSheet('crew');
+    if (a === 'crewadd'){
+      const el = document.getElementById('crewName');
+      const v = el ? el.value.trim().slice(0, 16) : '';
+      if (!v){ toast('Type a name first'); return; }
+      if (!S.crew) S.crew = { members: [], active: 'me' };
+      if (crewList().some(m => m.name.toLowerCase() === v.toLowerCase())){ toast('That name is already in the crew'); return; }
+      S.crew.members.push({ id: 'm' + Date.now().toString(36), name: v });
+      save(); openSheet('crew'); toast(v + ' joined the crew'); return;
+    }
+    if (a === 'crewdel'){
+      const id = actEl.dataset.id;
+      if (!S.crew) return;
+      S.crew.members = (S.crew.members || []).filter(m => m.id !== id);
+      if (S.crew.active === id) S.crew.active = 'me';
+      save(); openSheet('crew'); return;
+    }
+    if (a === 'crewset'){ if (!S.crew) S.crew = { members: [], active: 'me' };
+      S.crew.active = actEl.dataset.id; save(); renderPanel(); return; }
     if (a === 'profile') return openSheet('profile');
     if (a === 'saveName'){
       const el = document.getElementById('pName');
