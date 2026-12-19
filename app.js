@@ -2,7 +2,7 @@ import * as THREE from './three.module.min.js?v=3';
 
 /* ============ constants ============ */
 const RAD = Math.PI/180, DEG = 180/Math.PI, R = 1;
-const HOME0 = {lat:27.1809, lon:31.1837, label:'أسيوط، مصر'};
+const HOME0 = {lat:27.1809, lon:31.1837, label:'Assiut, Egypt'};
 const CRUISE = 850, TAXI = 30, BASE_REACH = 1600, STEP = 400, MIN_DIST = 250;
 const STORE = 'rehla.v1';
 
@@ -40,12 +40,14 @@ const destPoint = (lat, lon, brg, km) => {
 
 /* ============ format ============ */
 const fmtDur = m => { m = Math.round(m); const h = Math.floor(m/60), mm = m%60;
-  return h ? (mm ? `${h} س ${mm} د` : `${h} س`) : `${mm} د`; };
+  return h ? (mm ? `${h}h ${mm}m` : `${h}h`) : `${mm}m`; };
 const fmtClock = ms => { ms = Math.max(0, ms); const t = Math.floor(ms/1000);
   const h = Math.floor(t/3600), m = Math.floor((t%3600)/60), s = t%60;
   return [h,m,s].map(v => String(v).padStart(2,'0')).join(':'); };
 const fmtNum = n => Number(n).toLocaleString('en-US');
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const clock12 = d => { let h = d.getHours(); const m = String(d.getMinutes()).padStart(2,'0');
+  const ap = h < 12 ? 'AM' : 'PM'; h = h % 12 || 12; return `${h}:${m} ${ap}`; };
 const arDate = ts => { const d = new Date(ts);
   return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`; };
 
@@ -150,10 +152,10 @@ let sel = null, hover = null;
 const stateOf = c => S.landed[c.id] ? 'landed' : (sel && c.id === sel.id) ? 'sel'
                     : (c.dist <= S.reach) ? 'avail' : 'locked';
 const COL = {
-  locked: {fill:'rgba(18,52,72,0.95)', line:'rgba(74,168,198,0.38)'},
-  avail:  {fill:'rgba(30,124,152,0.97)', line:'rgba(130,240,255,0.62)'},
-  landed: {fill:'rgba(206,138,44,0.97)', line:'rgba(255,201,116,0.85)'},
-  sel:    {fill:'rgba(140,248,255,1)',  line:'rgba(220,255,255,1)'}
+  locked: {fill:'rgba(120,214,236,0.92)', line:'rgba(190,245,255,0.55)'},
+  avail:  {fill:'rgba(196,246,255,0.98)', line:'rgba(255,255,255,0.95)'},
+  landed: {fill:'rgba(255,200,97,0.98)',  line:'rgba(255,232,180,0.95)'},
+  sel:    {fill:'rgba(255,255,255,1)',    line:'rgba(255,255,255,1)'}
 };
 const px = (lon) => (lon + 180) / 360 * texCanvas.width;
 const py = (lat) => (90 - lat) / 180 * texCanvas.height;
@@ -162,10 +164,10 @@ function drawEarth(){
   const W = texCanvas.width, H = texCanvas.height;
   tctx.clearRect(0, 0, W, H);
   const og = tctx.createLinearGradient(0, 0, 0, H);
-  og.addColorStop(0, '#04121f'); og.addColorStop(.5, '#051a2b'); og.addColorStop(1, '#04121f');
+  og.addColorStop(0, '#03070e'); og.addColorStop(.5, '#05101c'); og.addColorStop(1, '#03070e');
   tctx.fillStyle = og; tctx.fillRect(0, 0, W, H);
 
-  tctx.strokeStyle = 'rgba(80,190,220,0.08)'; tctx.lineWidth = 1.5;
+  tctx.strokeStyle = 'rgba(90,190,220,0.07)'; tctx.lineWidth = 1.2;
   for (let lon = -180; lon <= 180; lon += 30){
     tctx.beginPath(); tctx.moveTo(px(lon), 0); tctx.lineTo(px(lon), H); tctx.stroke();
   }
@@ -227,6 +229,19 @@ function addArc(aLat, aLon, bLat, bLon, color, opacity, lift){
   const g = new THREE.BufferGeometry().setFromPoints(arcPoints(V(aLat, aLon), V(bLat, bLon), lift));
   overlays.add(new THREE.Line(g, lineMat(color, opacity)));
 }
+let flightLine = null;
+function updateFlightArc(frac){
+  if (!sel) return;
+  const all = arcPoints(V(S.home.lat, S.home.lon), V(sel.lat, sel.lon), 0.2);
+  const n = Math.max(2, Math.round(all.length * Math.max(0.02, Math.min(1, frac))));
+  const pts = all.slice(0, n);
+  if (!flightLine){
+    flightLine = new THREE.Line(new THREE.BufferGeometry(), lineMat(0x35e0ff, 0.9));
+    overlays.add(flightLine);
+  }
+  flightLine.geometry.dispose();
+  flightLine.geometry = new THREE.BufferGeometry().setFromPoints(pts);
+}
 function addPin(lat, lon, color, size = 0.011){
   const m = new THREE.Mesh(new THREE.SphereGeometry(size, 10, 8),
     new THREE.MeshBasicMaterial({color}));
@@ -244,9 +259,10 @@ function buildOverlays(){
     addPin(c.lat, c.lon, 0xffb547);
   }
   addPin(S.home.lat, S.home.lon, 0x54e08a, 0.014);
+  flightLine = null;
   if (sel){
-    addArc(S.home.lat, S.home.lon, sel.lat, sel.lon, 0x35e0ff, 0.85, 0.2);
     addPin(sel.lat, sel.lon, 0x9df6ff, 0.012);
+    updateFlightArc(S.active ? Math.min(1, elapsed() / S.active.target) : 0);
   }
 }
 
@@ -338,13 +354,14 @@ function resize(){
   camera.aspect = w / h;
   camera.fov = 38;
   camera.updateProjectionMatrix();
-  const panelH = Math.min(320, h * 0.4), headH = 72;
-  const D = Math.min(w * 0.88, Math.max(180, (h - panelH - headH) * 0.96));
+  const panelH = Math.min(300, h * 0.34), headH = 54;
+  const cw = Math.min(w, document.documentElement.clientWidth || w);
+  const D = Math.min(cw * 0.98, Math.max(200, h * 0.66));
   const half = camera.fov * Math.PI / 360;
   const tanA = (D / 2) / (h / 2) * Math.tan(half);
   baseZ = 1 / Math.sin(Math.atan(tanA));
   camera.position.z = baseZ;
-  const centerY = headH + (h - panelH - headH) / 2;
+  const centerY = headH + (h - panelH - headH) * 0.52;
   const offsetPx = h / 2 - centerY;
   world.position.y = offsetPx * (2 * Math.tan(half) * baseZ) / h;
   camera.updateProjectionMatrix();
@@ -364,8 +381,8 @@ const landedCount = () => Object.keys(S.landed).length;
 
 function renderChips(){
   chipsEl.innerHTML =
-    `<span class="chip">مدى <b>${fmtNum(S.reach)}</b> كم</span>
-     <span class="chip">مذاكرة <b>${Math.floor(totalMs()/3600000)}</b> س</span>`;
+    `<span class="chip">reach <b>${fmtNum(S.reach)}</b> km</span>
+     <span class="chip"><b>${Math.floor(totalMs()/3600000)}</b> h studied</span>`;
 }
 function render(){
   renderChips();
@@ -390,19 +407,20 @@ function renderPanel(){
     const c = byId.get(a.id); if (!c){ S.active = null; save(); return renderPanel(); }
     const paused = !a.running;
     panel.innerHTML = `<div class="card">
-      <div class="dest">${flagHTML(c,'lg')}<div><div class="nm">${c.ar}</div>
-        <div class="meta">${c.sub} · ${fmtNum(c.dist)} كم</div></div></div>
+      <div class="dest">${flagHTML(c,'lg')}<div><div class="nm">${c.en}</div>
+        <div class="meta">${c.sub} · ${fmtNum(c.dist)} km</div></div></div>
       <div class="state" style="margin-top:10px"><span class="dot ${paused?'amber':'green'}"></span>
-        ${paused ? 'الرحلة متوقفة' : 'في الطريق'}</div>
+        ${paused ? 'Paused' : 'In flight'}</div>
       <div class="timer" id="timer">${fmtClock(a.target - elapsed())}</div>
       <div class="bar"><i id="prog" style="width:${Math.min(100, elapsed()/a.target*100).toFixed(1)}%"></i></div>
-      <div class="sub" id="left">${paused ? 'كمّل عشان توصل' : 'فاضل ' + fmtDur(Math.ceil((a.target-elapsed())/60000))}</div>
+      <div class="sub" style="margin-bottom:2px">Landing at ${clock12(new Date(Date.now() + (a.target - elapsed())))}</div>
+      <div class="sub" id="left">${paused ? 'Resume to land' : fmtDur(Math.ceil((a.target-elapsed())/60000)) + ' left'}</div>
       <div class="row" style="margin-top:14px">
         <button class="btn ${paused?'primary':'ghost'} grow" data-act="${paused?'resume':'pause'}">
-          ${paused ? 'كمّل الرحلة' : 'إيقاف مؤقت'}</button>
-        <button class="btn ghost" data-act="abort">إلغاء</button>
+          ${paused ? 'Resume flight' : 'Pause'}</button>
+        <button class="btn ghost" data-act="abort">End</button>
       </div>
-      <div class="notice">الشاشة مش هتقفل طول الرحلة، والتطبيق في وضع ملء الشاشة. لو خرجت من الصفحة، الوقت بيكمل صح وانت راجع.</div>
+      <div class="notice">The screen stays awake and the app runs fullscreen. If you leave the page, the clock keeps the true time and picks up where it should.</div>
     </div>`;
     hintEl.style.opacity = 0;
     return;
@@ -413,36 +431,37 @@ function renderPanel(){
     const reachable = c.dist <= S.reach;
     const part = S.partial[c.id] || 0;
     panel.innerHTML = `<div class="card">
-      <div class="dest">${flagHTML(c,'lg')}<div><div class="nm">${c.ar}</div>
-        <div class="meta">${c.sub} · ${fmtNum(c.dist)} كم من ${S.home.label}</div></div></div>
+      <div class="dest">${flagHTML(c,'lg')}<div><div class="nm">${c.en}</div>
+        <div class="meta">${c.sub} · ${fmtNum(c.dist)} km from ${S.home.label}</div></div></div>
       <div class="timer small">${fmtDur(c.mins)}</div>
+      ${!isLanded && reachable ? `<div class="sub" style="margin-top:2px">Start now, land at ${clock12(new Date(Date.now() + c.mins*60000))}</div>` : ''}
       ${part > 0 && !isLanded ? `<div class="bar"><i style="width:${Math.min(100, part/(c.mins*60000)*100).toFixed(1)}%"></i></div>` : ''}
-      <div class="sub">${isLanded ? 'وصلت البلد دي قبل كده' : reachable ? 'وقت المذاكرة المطلوب' : 'لسه بعيدة عن مداك'}</div>
+      <div class="sub">${isLanded ? 'Already in your passport' : reachable ? 'Study time for this flight' : 'Beyond your reach'}</div>
       <div class="row" style="margin-top:14px">
         ${isLanded
-          ? `<button class="btn ghost grow" data-act="close">اختار بلد تانية</button>`
+          ? `<button class="btn ghost grow" data-act="close">Pick another country</button>`
           : reachable
-            ? `<button class="btn primary grow" data-act="start">ابدأ الرحلة</button><button class="btn ghost" data-act="close">✕</button>`
-            : `<button class="btn ghost grow" data-act="close">لسه مقفولة — كبّر مداك</button>`}
+            ? `<button class="btn primary grow" data-act="start">Start flight</button><button class="btn ghost" data-act="close">✕</button>`
+            : `<button class="btn ghost grow" data-act="close">Locked — extend your reach</button>`}
       </div>
-      <div class="formula">وقت الرحلة = المسافة الجوية ÷ 850 كم/س + 30 دقيقة إقلاع وهبوط</div>
+      <div class="formula">Flight time = great-circle distance ÷ 850 km/h + 30 min for taxi, climb and descent</div>
     </div>`;
     hintEl.style.opacity = 0;
     return;
   }
   const d = dailyGet();
   panel.innerHTML = `<div class="card">
-    <div class="state"><span class="dot"></span> ${availCount()} بلد في متناولك · ${landedCount()} وصلتها</div>
-    <div class="sub" style="margin-top:10px">دوس على أي بلد على الكرة.<br>وقت الطيران هو وقت مذاكرتك.</div>
+    <div class="state"><span class="dot idle"></span> ${availCount()} countries in reach · ${landedCount()} landed</div>
+    <div class="sub" style="margin-top:12px">Tap any country on the globe.<br>Its flight time is your study time.</div>
     <div class="row" style="margin-top:14px">
-      ${d ? `<button class="btn amber block" data-act="daily">تحدي اليوم · ${d.ar} · ${fmtDur(d.mins)}</button>`
-          : `<button class="btn ghost block" data-act="list">شوف البلدان</button>`}
+      ${d ? `<button class="btn primary block" data-act="daily">Daily challenge · ${d.en} · ${fmtDur(d.mins)}</button>`
+          : `<button class="btn ghost block" data-act="list">See countries</button>`}
     </div>
     <div class="row" style="margin-top:8px">
-      <button class="btn ghost grow" data-act="list">كل البلدان</button>
-      <button class="btn ghost grow" data-act="loc">استخدم موقعي</button>
+      <button class="btn ghost grow" data-act="list">All countries</button>
+      <button class="btn ghost grow" data-act="loc">Use my location</button>
     </div>
-    <div class="formula">وقت الرحلة = المسافة الجوية ÷ 850 كم/س + 30 دقيقة إقلاع وهبوط</div>
+    <div class="formula">Flight time = great-circle distance ÷ 850 km/h + 30 min for taxi, climb and descent</div>
   </div>`;
   hintEl.style.opacity = 1;
 }
@@ -452,7 +471,7 @@ function elapsed(){
   const a = S.active; if (!a) return 0;
   return (a.base || 0) + (a.running ? Date.now() - a.startedAt : 0);
 }
-let lastTick = 0;
+let lastTick = 0, lastArc = 0;
 function tickTimer(){
   const a = S.active; if (!a) return;
   const now = performance.now();
@@ -465,14 +484,15 @@ function tickTimer(){
   const l = document.getElementById('left');
   if (t) t.textContent = fmtClock(a.target - e);
   if (p) p.style.width = Math.min(100, e / a.target * 100).toFixed(1) + '%';
-  if (l && a.running) l.textContent = 'فاضل ' + fmtDur(Math.ceil((a.target - e) / 60000));
+  if (l && a.running) l.textContent = fmtDur(Math.ceil((a.target - e) / 60000)) + ' left';
+  if (now - lastArc > 4000){ lastArc = now; if (flightLine) updateFlightArc(Math.min(1, e / a.target)); }
 }
 
 /* ============ flight ============ */
 function beginFlight(id){
   const c = byId.get(id); if (!c) return;
   if (S.daily && S.daily.date === dayKey() && S.daily.state === 'lost' && S.daily.id === id){
-    toast('تحدي النهاردة محروق، جرب بلد تانية'); return;
+    toast('Today\'s challenge is used — pick another country'); return;
   }
   if (S.daily && S.daily.id === id && S.daily.date === dayKey() && S.daily.state === 'open') S.daily.state = 'started';
   sel = c;
@@ -501,7 +521,7 @@ function abortFlight(){
   const a = S.active; if (!a) return;
   if (S.daily && S.daily.id === a.id && S.daily.date === dayKey()) S.daily.state = 'lost';
   commit(a);
-  S.active = null; save(); releaseFreeze(); render(); toast('الرحلة اتلغت');
+  S.active = null; save(); releaseFreeze(); render(); toast('Flight ended — progress saved');
 }
 function land(){
   const a = S.active; if (!a) return;
@@ -552,10 +572,10 @@ window.addEventListener('beforeunload', e => {
 const sheet = $('sheet'), sheetTitle = $('sheetTitle'), sheetContent = $('sheetContent');
 function closeSheet(){ sheet.classList.remove('open'); }
 function openSheet(kind){
-  if (kind === 'countries') sheetTitle.textContent = 'كل البلدان';
-  if (kind === 'passport')  sheetTitle.textContent = 'جواز السفر';
-  if (kind === 'progress')  sheetTitle.textContent = 'التقدم';
-  if (kind === 'menu')      sheetTitle.textContent = 'القائمة';
+  if (kind === 'countries') sheetTitle.textContent = 'All countries';
+  if (kind === 'passport')  sheetTitle.textContent = 'Passport';
+  if (kind === 'progress')  sheetTitle.textContent = 'Progress';
+  if (kind === 'menu')      sheetTitle.textContent = 'Menu';
   sheetContent.innerHTML = kind === 'countries' ? listHTML()
     : kind === 'passport' ? passportHTML()
     : kind === 'progress' ? progressHTML()
@@ -567,30 +587,30 @@ function rowHTML(c){
   const landed = !!S.landed[c.id];
   const reachable = c.dist <= S.reach;
   const cls = landed ? 'landed' : reachable ? 'avail' : 'locked';
-  const tag = landed ? 'وصلت' : reachable ? 'متاح' : 'بعيد';
+  const tag = landed ? 'landed' : reachable ? 'open' : 'locked';
   return `<div class="item ${cls}" data-pick="${c.id}">
     <span class="flagbox emoji" style="width:34px;height:24px;font-size:18px">${flagEmoji(c)}</span>
-    <div class="grow"><div class="nm">${c.ar}</div>
-      <div class="meta">${fmtNum(c.dist)} كم · ${fmtDur(c.mins)}</div></div>
+    <div class="grow"><div class="nm">${c.en}</div>
+      <div class="meta">${fmtNum(c.dist)} km · ${fmtDur(c.mins)}</div></div>
     <span class="tag">${tag}</span></div>`;
 }
 function listHTML(){
   const avail = C.filter(c => !S.landed[c.id] && c.dist <= S.reach);
   const landed = C.filter(c => S.landed[c.id]);
   const far = C.filter(c => !S.landed[c.id] && c.dist > S.reach);
-  return `<div class="sec">في متناولك (${avail.length})</div><div class="list">${avail.map(rowHTML).join('')}</div>
-    <div class="sec">وصلتها (${landed.length})</div>
-    ${landed.length ? `<div class="list">${landed.map(rowHTML).join('')}</div>` : '<div class="sub" style="margin:6px 4px">لسه مفيش</div>'}
-    <div class="sec">لسه بعيدة (${far.length})</div><div class="list">${far.map(rowHTML).join('')}</div>`;
+  return `<div class="sec">In reach (${avail.length})</div><div class="list">${avail.map(rowHTML).join('')}</div>
+    <div class="sec">Landed (${landed.length})</div>
+    ${landed.length ? `<div class="list">${landed.map(rowHTML).join('')}</div>` : '<div class="sub" style="margin:6px 4px">Nothing yet</div>'}
+    <div class="sec">Out of reach (${far.length})</div><div class="list">${far.map(rowHTML).join('')}</div>`;
 }
 function passportHTML(){
   const ids = Object.keys(S.landed).sort((a,b) => S.landed[b].at - S.landed[a].at);
-  if (!ids.length) return `<div class="empty">جوازك فاضي لسه.<br>أول رحلة تخلصها هنا هتتحول لختم.</div>`;
+  if (!ids.length) return `<div class="empty">Your passport is empty.<br>Finish your first flight and it becomes a stamp.</div>`;
   return `<div class="stamps">${ids.map(id => {
     const c = byId.get(id); if (!c) return '';
     const l = S.landed[id];
-    return `<div class="stamp">${flagHTML(c)}<div class="nm">${c.ar}</div>
-      <div class="meta">${fmtNum(l.km)} كم · ${fmtDur(l.mins)}</div>
+    return `<div class="stamp">${flagHTML(c)}<div class="nm">${c.en}</div>
+      <div class="meta">${fmtNum(l.km)} km · ${fmtDur(l.mins)}</div>
       <div class="date">${arDate(l.at)}</div></div>`;
   }).join('')}</div>`;
 }
@@ -625,33 +645,33 @@ function progressHTML(){
     const p = v.d / v.t * 100;
     return `<div class="prog"><div class="top"><b>${r}</b><span>${v.d} / ${v.t} · ${p.toFixed(0)}%</span></div><div class="track"><i style="width:${p.toFixed(1)}%"></i></div></div>`;
   }).join('');
-  return `<div class="big"><b>${(done / total * 100).toFixed(1)}%</b><span>من بلاد العالم</span></div>
+  return `<div class="big"><b>${(done / total * 100).toFixed(1)}%</b><span>of the world</span></div>
     <div class="stats3">
-      <div><b>${h(map[todayK] || 0)}</b><span>ساعات النهاردة</span></div>
-      <div><b>${h(sum(wk))}</b><span>آخر ٧ أيام</span></div>
-      <div><b>${h(monthMs)}</b><span>الشهر ده</span></div>
+      <div><b>${h(map[todayK] || 0)}</b><span>hours today</span></div>
+      <div><b>${h(sum(wk))}</b><span>last 7 days</span></div>
+      <div><b>${h(monthMs)}</b><span>this month</span></div>
     </div>
-    <div class="sec">آخر ١٤ يوم</div>
+    <div class="sec">Last 14 days</div>
     <div class="chart">${bars}</div>
-    <div class="sec">القارات</div>
+    <div class="sec">Continents</div>
     ${rbars}
-    <div class="formula">إجمالي ${h(totalMs())} ساعة مذاكرة · ${S.flights} رحلة · ${done} بلد<br>المدى الحالي ${fmtNum(S.reach)} كم — كل رحلة بتزوده ${STEP} كم.</div>`;
+    <div class="formula">${h(totalMs())} h studied · ${S.flights} flights · ${done} countries<br>Reach ${fmtNum(S.reach)} km — every landing adds ${STEP} km.</div>`;
 }
 function menuHTML(){
   return `<div class="list">
-    <div class="item" data-act="passport"><div class="grow"><div class="nm">جواز السفر</div>
-      <div class="meta">كل بلد وصلتها وتاريخ الوصول</div></div><span class="tag">${Object.keys(S.landed).length}</span></div>
-    <div class="item" data-act="progress"><div class="grow"><div class="nm">التقدم</div>
-      <div class="meta">نسبة العالم والقارات</div></div></div>
-    <div class="item" data-act="list"><div class="grow"><div class="nm">كل البلدان</div>
-      <div class="meta">${C.length} بلد · المسافة ووقت الرحلة</div></div></div>
-    <div class="item" data-act="loc"><div class="grow"><div class="nm">استخدم موقعي</div>
-      <div class="meta">يحسب المسافات من مكانك الحالي (${S.home.label})</div></div></div>
-    <div class="item" data-act="reset"><div class="grow"><div class="nm" style="color:#ff8f8f">تصفير التقدم</div>
-      <div class="meta">يمسح كل الرحلات والجواز</div></div></div>
+    <div class="item" data-act="passport"><div class="grow"><div class="nm">Passport</div>
+      <div class="meta">Every country you landed, with dates</div></div><span class="tag">${Object.keys(S.landed).length}</span></div>
+    <div class="item" data-act="progress"><div class="grow"><div class="nm">Progress</div>
+      <div class="meta">World share, continents, hours studied</div></div></div>
+    <div class="item" data-act="list"><div class="grow"><div class="nm">All countries</div>
+      <div class="meta">${C.length} countries · distance and flight time</div></div></div>
+    <div class="item" data-act="loc"><div class="grow"><div class="nm">Use my location</div>
+      <div class="meta">Recalculate from where you are (${S.home.label})</div></div></div>
+    <div class="item" data-act="reset"><div class="grow"><div class="nm" style="color:var(--danger)">Reset progress</div>
+      <div class="meta">Erase every flight and the passport</div></div></div>
   </div>
-  <div class="formula">المسافة الجوية بين موقعك ووسط البلد، ÷ 850 كم/س، + 30 دقيقة إقلاع وهبوط.<br>
-  الأعلام من flagcdn، والخرايط من Natural Earth.</div>`;
+  <div class="formula">Great-circle distance from you to the country's capital, ÷ 850 km/h, + 30 min for taxi, climb and descent.<br>
+  Flags from flagcdn, country shapes from Natural Earth.</div>`;
 }
 
 /* ============ arrival ============ */
@@ -660,31 +680,31 @@ function showArrival(c){
   const next = C.find(x => !S.landed[x.id] && x.dist <= S.reach);
   $('modalBox').innerHTML = `
     <div class="row center" style="gap:14px">${flagHTML(c,'lg')}
-      <div><h3>وصلت ${c.ar}</h3><div class="sub" style="text-align:right">${c.sub} · ${fmtNum(c.dist)} كم</div></div></div>
+      <div><h3>You landed in ${c.en}</h3><div class="sub" style="text-align:left">${c.sub} · ${fmtNum(c.dist)} km</div></div></div>
     ${facts.length ? `<ul class="facts">${facts.map(f => `<li>${f}</li>`).join('')}</ul>`
-      : `<div class="sub" style="margin-top:14px">مفيش معلومات كفاية عن البلد دي.</div>`}
-    <div class="notice">مداك كبر ${STEP} كم. بقى ${fmtNum(S.reach)} كم.</div>
+      : `<div class="sub" style="margin-top:14px">Not enough data for this country yet.</div>`}
+    <div class="notice">Your reach grew by ${STEP} km — now ${fmtNum(S.reach)} km.</div>
     <div class="row" style="margin-top:16px">
-      <button class="btn primary grow" data-close="1">تمام</button>
-      ${next ? `<button class="btn ghost" data-act="pick" data-id="${next.id}">جرب ${next.ar}</button>` : ''}
+      <button class="btn primary grow" data-close="1">Done</button>
+      ${next ? `<button class="btn ghost" data-act="pick" data-id="${next.id}">Try ${next.en}</button>` : ''}
     </div>
-    ${next ? `<div class="formula">اللي بعده: ${next.ar} · ${fmtDur(next.mins)}</div>` : ''}`;
+    ${next ? `<div class="formula">Next up: ${next.en} · ${fmtDur(next.mins)}</div>` : ''}`;
   $('modal').classList.add('open');
 }
 
 /* ============ location & reset ============ */
 function useLocation(){
-  if (!navigator.geolocation) return toast('المتصفح مش بيدعم تحديد الموقع');
-  toast('بحدد موقعك...');
+  if (!navigator.geolocation) return toast('This browser cannot share your location');
+  toast('Getting your location…');
   navigator.geolocation.getCurrentPosition(p => {
-    S.home = {lat: +p.coords.latitude.toFixed(4), lon: +p.coords.longitude.toFixed(4), label: 'موقعك'};
+    S.home = {lat: +p.coords.latitude.toFixed(4), lon: +p.coords.longitude.toFixed(4), label: 'your location'};
     save(); prepare(); faceHome(); sel = null; render();
-    toast('المسافات اتحسبت من موقعك الحالي');
-  }, () => toast('مقدرتش أجيب موقعك — لسه على أسيوط'), {enableHighAccuracy:true, timeout:9000, maximumAge:60000});
+    toast('Distances recalculated from where you are');
+  }, () => toast('Could not get your location — still using Assiut'), {enableHighAccuracy:true, timeout:9000, maximumAge:60000});
 }
 function resetAll(){
-  if (!confirm('هتمسح كل الرحلات والجواز؟ مفيش رجوع.')) return;
-  S = fresh(); save(); sel = null; closeSheet(); prepare(); faceHome(); render(); toast('اتصفّر');
+  if (!confirm('Erase every flight and the passport? This cannot be undone.')) return;
+  S = fresh(); save(); sel = null; closeSheet(); prepare(); faceHome(); render(); toast('Reset');
 }
 
 /* ============ events ============ */
@@ -726,4 +746,4 @@ resize();
 render();
 requestAnimationFrame(animate);
 if (S.active && elapsed() >= S.active.target) land();
-else if (S.active) toast('رحلتك شغالة، الوقت بيكمل صح');
+else if (S.active) toast('Your flight is still running — the clock is live');
