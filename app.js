@@ -18,7 +18,7 @@ const SUBJECT_COLORS = {
   'CS':'#5ac8fa', 'Other':'#8e8e93'
 };
 const subjColor = n => SUBJECT_COLORS[n] || '#0a84ff';
-const fresh = () => ({home:{...HOME0}, landed:{}, reach:BASE_REACH, flights:0, sessions:[], partial:{}, subject:'General',
+const fresh = () => ({home:{...HOME0}, landed:{}, reach:BASE_REACH, flights:0, sessions:[], partial:{}, subject:'General', habits:[],
                       daily:null, active:null, streak:0, lastDay:null, bestStreak:0, profile:{name:'',desc:''}, hope:[], exam:false, crew:null, start:null, goal:0, listMax:0, listen:false, theme:null});
 let S = (()=>{ try{ const r = localStorage.getItem(STORE); return r ? Object.assign(fresh(), JSON.parse(r)) : fresh(); }catch(e){ return fresh(); } })();
 if (S.home && Math.abs(S.home.lat - HOME0.lat) < 0.01 && Math.abs(S.home.lon - HOME0.lon) < 0.01) S.home = {...HOME0};
@@ -62,6 +62,113 @@ function shareFacts(){
   return { hours: c.hours, level: c.level, bestStreak: c.bestStreak, landed, flights,
            reach: Math.round(S.reach || 0) };
 }
+/* ============ habits ============
+   He adds his own habits; nothing is preset except Study, which ticks itself
+   from the session timer because the flights already record the days. */
+const HAB_COLORS = ['#2f7cff', '#22a06b', '#e0483c', '#b06a00', '#8b5cf6', '#0a8f9c'];
+let HAB_PICK = HAB_COLORS[0];
+function habList(){ return Array.isArray(S.habits) ? S.habits : []; }
+function studyDaySet(){
+  const set = {};
+  for (const x of (S.sessions || [])){
+    if ((x.ms || 0) < 60000) continue;
+    set[dayKey(new Date(x.t))] = 1;
+  }
+  return set;
+}
+function habitRows(){
+  const rows = [{ id: '__study', name: 'Study', color: '#0aa3a3', auto: true, days: studyDaySet() }];
+  for (const h of habList()) rows.push({ id: h.id, name: h.name, color: h.color || HAB_COLORS[0], days: h.days || {} });
+  return rows;
+}
+function habMonth(){
+  const now = new Date();
+  return { y: now.getFullYear(), m: now.getMonth(), dim: new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), today: now.getDate() };
+}
+function habOverall(){
+  const { y, m, today } = habMonth();
+  const rows = habitRows();
+  let cells = 0, done = 0;
+  for (const r of rows) for (let d = 1; d <= today; d++){
+    cells++; if (r.days[dayKey(new Date(y, m, d))]) done++;
+  }
+  return cells ? Math.round(done / cells * 100) : 0;
+}
+function habTick(){
+  const { y, m, today } = habMonth();
+  let done = 0;
+  for (const r of habitRows()) for (let d = 1; d <= today; d++) if (r.days[dayKey(new Date(y, m, d))]) done++;
+  return done;
+}
+function habitsHTML(){
+  const { y, m, dim, today } = habMonth();
+  const rows = habitRows();
+  const monthName = new Date(y, m, 1).toLocaleDateString('en-GB', { month: 'long' });
+  const overall = habOverall();
+
+  const head = `<div class="hsum">
+      <div><b>${overall}%</b><span>${monthName}</span></div>
+      <div><b>${rows.length}</b><span>${rows.length === 1 ? 'habit' : 'habits'}</span></div>
+      <div><b>${habTick()}</b><span>ticks</span></div>
+    </div>`;
+
+  const nums = Array.from({ length: dim }, (_, i) => i + 1);
+  const headRow = `<div class="hrow hhead"><div class="hline"><div class="hname"></div></div>
+      <div class="hdays">${nums.map(d => `<i class="hdnum${d === today ? ' today' : ''}">${(d === 1 || d % 5 === 0 || d === today) ? d : ''}</i>`).join('')}</div>
+      <div class="hpct"></div></div>`;
+
+  const body = rows.map(r => {
+    let cnt = 0;
+    const cells = nums.map(d => {
+      const k = dayKey(new Date(y, m, d));
+      const on = !!r.days[k];
+      if (on && d <= today) cnt++;
+      const cls = 'hcell' + (on ? ' on' : '') + (d === today ? ' today' : '') + (d > today ? ' fut' : '');
+      const attrs = r.auto ? '' : ` data-act="hbtick" data-h="${r.id}" data-d="${k}" role="button"`;
+      return `<i class="${cls}"${attrs} style="${on ? 'background:' + r.color : ''}"></i>`;
+    }).join('');
+    const pct = Math.round(cnt / Math.max(1, Math.min(today, dim)) * 100);
+    return `<div class="hrow"><div class="hline"><div class="hname">
+        <span class="hdot" style="background:${r.color}"></span><span class="htxt">${r.name}</span>
+        ${r.auto ? '<em>auto</em>' : `<button class="hx" data-act="habrm" data-h="${r.id}" aria-label="Remove ${r.name}">✕</button>`}
+      </div><div class="hpct">${pct}%</div></div><div class="hdays">${cells}</div></div>`;
+  }).join('');
+
+  /* the year, one square per day, deeper the more of that day's habits were ticked */
+  const total = rows.length || 1;
+  const jan1 = new Date(y, 0, 1);
+  const dec31 = new Date(y, 11, 31);
+  const firstCol = new Date(jan1); firstCol.setDate(1 - firstCol.getDay());
+  const cols = [];
+  for (let d = new Date(firstCol); d <= dec31; d.setDate(d.getDate() + 1)){
+    const k = dayKey(d);
+    let n = 0;
+    for (const r of rows) if (r.days[k]) n++;
+    const inYear = d.getFullYear() === y && d <= new Date(y, m, today);
+    cols.push(!inYear ? -1 : (n === 0 ? 0 : Math.min(4, Math.ceil(n / total * 4))));
+  }
+  const weeks = [];
+  for (let i = 0; i < cols.length; i += 7) weeks.push(cols.slice(i, i + 7));
+  const year = `<div class="hyear">${weeks.map(w =>
+      `<div class="hweek">${Array.from({ length: 7 }, (_, i) => {
+        const v = w[i];
+        return `<i class="hyc${v > 0 ? ' l' + v : ''}${v === -1 ? ' out' : ''}"></i>`;
+      }).join('')}</div>`).join('')}</div>`;
+
+  const add = `<div class="sec">Add a habit</div>
+    <div class="crewadd"><input id="habName" type="text" maxlength="24" placeholder="Name it" autocomplete="off">
+      <button class="btn primary" data-act="habadd">Add</button></div>
+    <div class="hswatches">${HAB_COLORS.map(c => `<button class="hsw${c === HAB_PICK ? ' on' : ''}" data-act="habcolor" data-c="${c}" style="background:${c}" aria-label="Colour"></button>`).join('')}</div>`;
+
+  return `${head}
+    <div class="sec">${monthName}</div>
+    <div class="hscroll"><div class="hgrid" style="--hd:${dim}">${headRow}${body}</div></div>
+    <div class="sec">This year</div>
+    ${year}
+    <div class="formula">Deeper means more of your habits were ticked that day. Study ticks itself every day you fly.</div>
+    ${add}`;
+}
+
 /* space, stars and the planet itself, drawn from the same country shapes the
    globe uses, so the card is the app's world and not a stock picture */
 function drawStars(g, W, H){
@@ -1172,7 +1279,7 @@ function renderPanel(){
         <div class="meta">${c.sub} · ${fmtNum(c.dist)} km</div></div></div>
       ${(c.f && c.f.length) ? `<div class="factcard" id="factcard" data-act="countryinfo" role="button" aria-label="About ${c.en}"><span class="fc-dot"></span><span class="fc-txt">${c.f[0]}</span><span class="fc-more">›</span></div>` : ''}
       <div class="state" style="margin-top:10px"><span class="dot ${paused?'amber':'green'}"></span>
-        ${paused ? 'Paused' : 'In flight'}${a.exam ? ' · exam mode' : ''}</div>
+        ${paused ? 'Paused' : 'In flight'}${a.exam ? ' · exam mode' : ''}${S.focusMode ? ' · focus' : ''}</div>
       <div class="timer" id="timer">${fmtClock(a.target - elapsed())}</div>
       <div class="bar"><i id="prog" style="width:${Math.min(100, elapsed()/a.target*100).toFixed(1)}%"></i></div>
       <div class="sub" style="margin-bottom:2px">Landing at ${clock12(new Date(Date.now() + (a.target - elapsed())))}</div>
@@ -1297,6 +1404,7 @@ function beginFlight(id){
   S.exam = false;   /* exam mode is per flight: a later flight must not start unpausable by surprise */
   askNotify();
   save(); requestFreeze(); render(); startFacts(c);
+  if (S.focusMode) focusEnter();
 }
 function pauseFlight(){
   const a = S.active; if (!a || !a.running) return;
@@ -1320,6 +1428,7 @@ function abortFlight(){
   const a = S.active; if (!a) return;
   if (S.daily && S.daily.id === a.id && S.daily.date === dayKey()) S.daily.state = 'lost';
   clearInterval(factTimer);
+  focusExit();
   if (a.exam){
     S.active = null; save(); releaseFreeze(); render();
     toast('Exam flight given up — nothing credited'); return;
@@ -1341,6 +1450,7 @@ function land(){
     S.here = {id: c.id, at: Date.now()};
     hereC = computeHere();
   }
+  focusExit();
   save(); releaseFreeze(); render();
   if (c){ notify('You landed in ' + c.en, fmtDur(c.mins) + ' studied. Reach is now ' + fmtNum(S.reach) + ' km.'); showArrival(c); }
   if (navigator.vibrate) navigator.vibrate([30, 60, 30]);
@@ -1419,7 +1529,7 @@ window.addEventListener('beforeunload', e => {
 });
 /* focus mode: a running flight keeps him in the app, and the back gesture is
    caught by the same lock rather than dropping him somewhere unexpected */
-window.addEventListener('popstate', () => { if (focusLocked()) openSheet('focuslock'); });
+window.addEventListener('popstate', () => { if (focusLocked()) toast('Focus mode — stop the flight to leave'); });
 
 /* ============ sheets ============ */
 const sheet = $('sheet'), sheetTitle = $('sheetTitle'), sheetContent = $('sheetContent');
@@ -1428,8 +1538,7 @@ function closeSheet(){
   if (GROUP_UNSUB){ try{ GROUP_UNSUB(); }catch(e){} GROUP_UNSUB = null; }
 }
 function openSheet(kind){
-  if (kind !== 'focuslock' && focusLocked()) kind = 'focuslock';
-  if (kind === 'focuslock') sheetTitle.textContent = 'Focus mode';
+  if (focusLocked()){ toast('Focus mode — stop the flight to leave'); return; }
   if (kind === 'countries') sheetTitle.textContent = 'All countries';
   if (kind === 'passport')  sheetTitle.textContent = 'Passport';
   if (kind === 'progress')  sheetTitle.textContent = 'Progress';
@@ -1444,6 +1553,7 @@ function openSheet(kind){
   if (kind === 'account')   sheetTitle.textContent = 'Account';
   if (kind === 'listen')    sheetTitle.textContent = 'Listen';
   if (kind === 'share')     sheetTitle.textContent = 'Share your journey';
+  if (kind === 'habits')    sheetTitle.textContent = 'Habits';
   sheet.dataset.kind = kind;
   const body = kind === 'countries' ? listHTML()
     : kind === 'passport' ? passportHTML()
@@ -1453,23 +1563,13 @@ function openSheet(kind){
     : kind === 'crew' ? crewHTML()
     : kind === 'profile' ? profileHTML()
     : kind === 'account' ? accountHTML()
-    : kind === 'focuslock' ? focusLockHTML()
+    : kind === 'habits' ? habitsHTML()
     : kind === 'share' ? shareHTML()
     : kind === 'listen' ? listenHTML()
     : kind === 'country' ? countryHTML() : kind === 'friend' ? friendHTML() : kind === 'group' ? groupHTML() : navHTML();
   /* every section is a page: a large title that scrolls away, and the bar
      title that takes its place once the page is scrolled */
   sheetContent.innerHTML = `<h1 class="ltitle">${sheetTitle.textContent}</h1>` + body;
-  if (kind === 'focuslock') setTimeout(() => { const t = setInterval(() => {
-      if (sheet.dataset.kind !== 'focuslock' || !focusLocked()){ clearInterval(t); return; }
-      const big = sheetContent.querySelector('.flockbig'); const line = sheetContent.querySelector('.flockline');
-      const a = S.active; if (!a) return;
-      const fmt = x => { x = Math.max(0, Math.floor(x / 1000));
-        const hh = Math.floor(x / 3600), mm = Math.floor((x % 3600) / 60), ss = x % 60;
-        return (hh ? hh + ':' + String(mm).padStart(2, '0') : mm) + ':' + String(ss).padStart(2, '0'); };
-      if (big) big.textContent = fmt(Math.max(0, a.target - elapsed()));
-      if (line) line.textContent = fmt(elapsed()) + ' studied · the app keeps you here until you stop';
-    }, 1000); }, 0);
   if (kind === 'account') setTimeout(wireAccount, 0);
   if (kind === 'share' && !SHARE_URL){
     buildShare().then(() => { if (sheet.dataset.kind === 'share') openSheet('share'); });
@@ -2320,7 +2420,8 @@ function navHTML(){
     ['countries','Countries', `${C.length} countries · distance and flight time`, ''],
     ['passport','Passport', landed ? `${landed} landed, with dates` : 'Every country you land, with dates', String(landed)],
     ['crew','Crew', 'Fly together on this device', String(crewList().length)],
-    ['listen','Listen', 'Quran and nasheeds while you fly', S.listen ? 'on' : ''],
+    ['listen','Listen', 'Any YouTube link, playing while you fly', S.listen ? 'on' : ''],
+    ['habits','Habits', habList().length ? `${habList().length} habits, ${habTick()} ticks this month` : 'Your own habits, day by day', habOverall() + '%'],
     ['account','Account', ACCOUNT.user ? (ACCOUNT.user.email || ACCOUNT.user.displayName || 'signed in') : 'Save your progress and keep it on every device', ACCOUNT.user ? (ACCOUNT.sync === 'ok' ? 'saved' : 'not saving') : 'guest']
   ];
   return `<div class="list" style="margin-top:6px">` + rows.map(([to,nm,meta,tag]) =>
@@ -3197,9 +3298,38 @@ document.addEventListener('click', e => {
       save(); openSheet('listen');
       return;
     }
-    if (a === 'focus'){ S.focusMode = !S.focusMode; save(); renderPanel();
-      toast(S.focusMode ? 'Focus mode on — the app holds you in the flight' : 'Focus mode off'); return; }
-    if (a === 'focusstop'){ S.focusMode = false; abortFlight(); closeSheet(); return; }
+    if (a === 'habcolor'){ HAB_PICK = actEl.dataset.c || HAB_COLORS[0]; openSheet('habits'); return; }
+    if (a === 'habadd'){
+      const box = $('habName');
+      const nm = box ? box.value.trim() : '';
+      if (!nm){ toast('Give the habit a name'); return; }
+      S.habits = habList().concat([{ id: 'h' + Date.now().toString(36), name: nm, color: HAB_PICK, days: {} }]);
+      save(); openSheet('habits');
+      return;
+    }
+    if (a === 'hbtick'){
+      const id = actEl.dataset.h, k = actEl.dataset.d;
+      const list = habList(); const h = list.find(x => x.id === id);
+      if (!h) return;
+      h.days = h.days || {};
+      if (h.days[k]) delete h.days[k]; else h.days[k] = 1;
+      save();
+      const keep = sheetContent.scrollTop;
+      openSheet('habits'); sheetContent.scrollTop = keep;
+      return;
+    }
+    if (a === 'habrm'){
+      const id = actEl.dataset.h;
+      S.habits = habList().filter(x => x.id !== id);
+      save(); openSheet('habits');
+      return;
+    }
+    if (a === 'focus'){
+      S.focusMode = !S.focusMode; save(); renderPanel();
+      if (S.focusMode){ if (S.active && S.active.running) focusEnter(); toast('Focus mode on — fullscreen, and the music pauses'); }
+      else { focusExit(); toast('Focus mode off'); }
+      return;
+    }
     if (a === 'shareopen'){ SHARE_URL = ''; openSheet('share'); return; }
     if (a === 'sharepick'){ SHARE_PICK = actEl.dataset.p || 'li-post'; SHARE_URL = ''; openSheet('share'); return; }
     if (a === 'sharesend'){ shareSend(); return; }

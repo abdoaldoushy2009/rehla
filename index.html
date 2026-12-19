@@ -210,6 +210,40 @@
     font-size:13px;font-weight:500;letter-spacing:-.01em;line-height:1;padding:8px 12px;border-radius:999px}
   .nlink:hover{color:var(--label);background:var(--nav-hover)}
   .nlink:active{opacity:.6}
+  /* ---------- habits ---------- */
+  .hsum{display:flex;gap:8px;margin:12px 0 4px}
+  .hsum > div{flex:1;background:var(--surface);border-radius:14px;padding:12px 10px;text-align:center}
+  .hsum b{display:block;font-size:26px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+  .hsum span{display:block;font-size:11.5px;color:var(--label-3);margin-top:2px}
+  .hscroll{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -4px;padding:0 4px}
+  .hgrid{min-width:340px}
+  .hrow{padding:7px 0 3px;border-top:.5px solid var(--sep)}
+  .hrow:first-child{border-top:0}
+  .hline{display:flex;align-items:baseline;gap:8px;margin-bottom:5px}
+  .hhead{padding-bottom:2px;border-top:0}
+  .hname{display:flex;align-items:center;gap:5px;font-size:13px;font-weight:600;overflow:hidden;flex:1}
+  .hname .htxt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hname em{font-style:normal;font-size:9.5px;font-weight:600;color:var(--label-3);text-transform:uppercase;letter-spacing:.06em}
+  .hdot{width:7px;height:7px;border-radius:50%;flex:0 0 auto}
+  .hx{border:0;background:none;color:var(--label-3);font-size:10px;padding:0 2px;line-height:1;cursor:pointer}
+  .hdays{display:grid;grid-template-columns:repeat(var(--hd,31),minmax(0,1fr));gap:2.5px}
+  .hdnum{font-size:7.5px;color:var(--label-3);text-align:center;font-variant-numeric:tabular-nums}
+  .hdnum.today{color:var(--label);font-weight:700}
+  .hcell{display:block;aspect-ratio:1;border-radius:2.5px;background:var(--fill-1);min-height:6px}
+  .hcell.fut{opacity:.35}
+  .hcell.today{box-shadow:0 0 0 1.2px var(--accent)}
+  .hpct{font-size:11px;font-weight:700;text-align:right;color:var(--label-2);font-variant-numeric:tabular-nums}
+  .hyear{display:flex;gap:2px;overflow-x:auto;padding:2px 0 4px}
+  .hweek{display:grid;grid-template-rows:repeat(7,1fr);gap:2px}
+  .hyc{width:8px;height:8px;border-radius:2px;background:var(--fill-1)}
+  .hyc.l1{background:rgba(10,163,163,.30)}
+  .hyc.l2{background:rgba(10,163,163,.55)}
+  .hyc.l3{background:rgba(10,163,163,.78)}
+  .hyc.l4{background:rgba(10,163,163,1)}
+  .hyc.out{background:transparent}
+  .hswatches{display:flex;gap:8px;margin:10px 4px 0}
+  .hsw{width:26px;height:26px;border-radius:50%;border:0;cursor:pointer}
+  .hsw.on{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--label)}
   /* chips that pick a destination (share card) */
   .chips{flex-wrap:wrap}
   .chip.on{color:var(--on-accent);background:var(--accent);font-weight:600;box-shadow:none}
@@ -666,6 +700,17 @@
     .crewcols .colB .sec:first-child{margin-top:8px}
     .crewrow{padding:9px 12px}
     .sheet[data-kind="crew"] .sec{margin:14px 4px 7px}
+    /* habits sheet: the month grid and the year side by side */
+    .sheet[data-kind="habits"] .content{padding:0 max(24px, calc((100% - 1080px) / 2)) 40px}
+    .sheet[data-kind="habits"] header.bar{max-width:1080px;margin:0 auto}
+    .sheet[data-kind="habits"] .hgrid{min-width:0}
+    .hrow{display:grid;grid-template-columns:150px minmax(0,1fr) 44px;align-items:center;gap:10px;padding:3px 0;border-top:0}
+    .hrow .hline{display:contents}
+    .hrow .hname{grid-column:1;grid-row:1;min-width:0}
+    .hrow .hdays{grid-column:2;grid-row:1;margin-bottom:0}
+    .hrow .hpct{grid-column:3;grid-row:1;text-align:right}
+    .hname{font-size:12.5px}
+    .hyear{overflow:visible}
     /* group sheet: members and the conversation side by side on a wide window */
     .sheet[data-kind="group"] .content{padding:0 max(24px, calc((100% - 1000px) / 2)) 40px}
     .sheet[data-kind="group"] header.bar{max-width:1000px;margin:0 auto}
@@ -821,6 +866,7 @@
     <button class="nlink" data-nav="passport">Passport</button>
     <button class="nlink" data-nav="crew">Crew</button>
     <button class="nlink" data-nav="listen">Listen</button>
+    <button class="nlink" data-nav="habits">Habits</button>
     <button class="nlink" data-nav="account">Account</button>
   </nav>
   <div class="grow"></div>
@@ -888,6 +934,6 @@
 
 
 <script src="world.js?v=6"></script>
-<script type="module" src="app.js?v=124"></script>
+<script type="module" src="app.js?v=125"></script>
 </body>
 </html>
