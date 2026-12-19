@@ -1692,7 +1692,11 @@ document.addEventListener('keydown', e => {
   gateAction('signin');
 });
 
+/* the gate goes up before anything else paints, in a neutral state until the
+   session check answers */
 showGate();
+gateBusy(true);
+gateNote('Checking your session…');
 
 /* ============ account: real sign-in, guest still works ============ */
 let ACCOUNT = {user: null, note: '', sync: 'none'};   // sync: none | ok | fail
@@ -2217,7 +2221,10 @@ resize();
 render();
 requestAnimationFrame(animate);
 // accounts are loaded lazily so a blocked CDN can never stop the app from flying
-loadAuth().then(m => { m.init(); m.onUser(u => { adoptAccount(u).then(() => { if (ACCOUNT.user) hideGate(); }); }); })
+loadAuth().then(m => { m.init(); m.onUser(u => {
+    if (!u){ gateBusy(false); gateNote(''); }          // no session: the form is live
+    adoptAccount(u).then(() => { if (ACCOUNT.user) hideGate(); });
+  }); })
   .catch(e => gateNote('Could not reach the sign-in service. Check the connection and reload.', 'bad'));
 if (S.active && S.active.exam && S.active.running && Date.now() - (S.active.hb || 0) > EXAM_GRACE_MS){
   S.active = null; save(); sel = null; render();
