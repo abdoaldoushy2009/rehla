@@ -616,18 +616,16 @@ const progressStrip = () => {
   const hrs = totalMs() / 3600000;
   const mins = Math.round(todayMs() / 60000);
   return `<div class="strip">
-    <div><b>${fmtNum(S.reach)}</b><span>km reach · ${availCount()} open</span></div>
-    <div><b>${hrs >= 10 ? Math.round(hrs) : hrs.toFixed(1)}</b><span>hours studied</span></div>
-    <div><b>${mins}</b><span>min today · ${st.days}-day streak</span></div>
-  </div>`;
+    <div><b>${fmtNum(S.reach)}</b><span>km reach</span></div>
+    <div><b>${hrs >= 10 ? Math.round(hrs) : hrs.toFixed(1)}</b><span>hours</span></div>
+    <div><b>${mins}</b><span>min today</span></div>
+    <div><b>${st.days}</b><span>day streak</span></div>
+  </div>
+  <div class="stripnote">${availCount()} countries in reach · ${landedCount()} landed</div>`;
 };
 const landedCount = () => Object.keys(S.landed).length;
 
-function renderChips(){
-  chipsEl.innerHTML =
-    `<span class="chip">reach <b>${fmtNum(S.reach)}</b> km</span>
-     <span class="chip"><b>${Math.floor(totalMs()/3600000)}</b> h studied</span>`;
-}
+function renderChips(){ chipsEl.innerHTML = ''; }
 function render(){
   resize();
   renderChips();
