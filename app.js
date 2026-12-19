@@ -1,4 +1,4 @@
-import * as THREE from './three.module.min.js';
+import * as THREE from './three.module.min.js?v=3';
 
 /* ============ constants ============ */
 const RAD = Math.PI/180, DEG = 180/Math.PI, R = 1;
