@@ -1529,7 +1529,7 @@ function menuHTML(){
       <div class="meta">${startIsChosen() ? 'Flights take off from the country you picked' : 'Flights take off from where you are'} · tap a country, then Start here</div></div><span class="tag">${origin().label}</span></div>
     <div class="item" data-act="account"><div class="grow"><div class="nm">Account</div>
       <div class="meta">${ACCOUNT.user ? (ACCOUNT.user.displayName || ACCOUNT.user.email || 'signed in') : 'Save your progress and keep it on every device'}</div></div>
-      <span class="tag">${ACCOUNT.user ? 'on' : 'guest'}</span></div>
+      <span class="tag">${ACCOUNT.user ? (ACCOUNT.sync === 'ok' ? 'saving' : 'not saving') : 'guest'}</span></div>
     <div class="item" data-act="loc"><div class="grow"><div class="nm">Use my real location</div>
       <div class="meta">Start from where you are now (${S.home.label})</div></div></div>
     <div class="item" data-act="reset"><div class="grow"><div class="nm" style="color:var(--danger)">Reset progress</div>
@@ -1580,7 +1580,7 @@ function listenHTML(){
 }
 
 /* ============ account: real sign-in, guest still works ============ */
-let ACCOUNT = {user: null, note: ''};
+let ACCOUNT = {user: null, note: '', sync: 'none'};   // sync: none | ok | fail
 let authMod = null;
 const loadAuth = async () => { if (!authMod) authMod = await import('./auth.js?v=2'); return authMod; };
 
@@ -1615,6 +1615,7 @@ function mergeProgress(local, remote){
 async function adoptAccount(u){
   ACCOUNT.user = u;
   ACCOUNT.note = '';
+  ACCOUNT.sync = 'none';
   if (u){
     try{
       const m = await loadAuth();
@@ -1622,20 +1623,43 @@ async function adoptAccount(u){
       S = mergeProgress(S, remote);   // never loses what is on this device
       save();
       await m.push(u.uid, S);
+      ACCOUNT.sync = 'ok';            // the write went through, not just the sign-in
       prepare();
       render();
-    }catch(e){ ACCOUNT.note = 'Signed in, but saving to the account failed: ' + (e && e.message ? e.message : e); }
+    }catch(e){
+      ACCOUNT.sync = 'fail';
+      ACCOUNT.note = syncReason(e);
+    }
   }
   if (sheet.classList.contains('open')) openSheet('account');
 }
 
+/* Say plainly why the account is not saving, without the Firebase noise. */
+function syncReason(e){
+  const code = (e && e.code) || '';
+  const msg = (e && e.message) || '';
+  if (code === 'permission-denied' || /insufficient permissions/i.test(msg))
+    return 'the database refused the write (permission denied)';
+  if (code === 'unavailable' || /network|offline/i.test(msg))
+    return 'the database could not be reached';
+  return msg || code || 'the save did not confirm';
+}
+
 function accountHTML(){
   const u = ACCOUNT.user;
-  if (u) return `<div class="sec">Signed in</div>
+  if (u){
+    const ok = ACCOUNT.sync === 'ok';
+    const line = ok
+      ? 'Your flights, streak and passport are saved to this account, so they follow you to another device.'
+      : (ACCOUNT.sync === 'fail'
+          ? 'Signed in, but this account is not saving yet: ' + ACCOUNT.note + '. Your progress stays on this device and nothing is lost.'
+          : 'Signed in. Checking that the account can save…');
+    return `<div class="sec">Signed in</div>
     <div class="list"><div class="item"><div class="grow"><div class="nm">${u.displayName || u.email || 'Your account'}</div>
-      <div class="meta">${u.email || ''}</div></div><span class="tag">on</span></div></div>
-    <div class="notice">Your flights, streak and passport are saved to this account, so they follow you to another device.</div>
+      <div class="meta">${u.email || ''}</div></div><span class="tag">${ok ? 'saving' : 'not saving'}</span></div></div>
+    <div class="notice${ok ? '' : ' warn'}">${line}</div>
     <div class="row" style="margin-top:12px"><button class="btn ghost block" data-act="signout">Sign out</button></div>`;
+  }
   return `<div class="sec">Save your progress</div>
     <div class="notice">Everything you have flown is stored in this browser only. Sign in and it follows you to any device.</div>
     <button class="btn primary block" data-act="google" style="margin-top:12px">Continue with Google</button>
@@ -1666,7 +1690,7 @@ async function accountAction(kind){
       if (pass.length < 6) return toast('Use at least 6 characters for the password');
       await m.signUpEmail(email, pass);
     } else if (kind === 'signout'){
-      await m.signOutNow(); ACCOUNT.user = null; ACCOUNT.note = ''; openSheet('account'); return;
+      await m.signOutNow(); ACCOUNT.user = null; ACCOUNT.note = ''; ACCOUNT.sync = 'none'; openSheet('account'); return;
     }
     // onAuthStateChanged in auth.js fires and adoptAccount runs from the listener
     toast('Signed in');
@@ -1821,8 +1845,10 @@ function profileHTML(){
         style="flex:1;background:var(--fill-1);border:0;border-radius:12px;padding:13px 14px;color:var(--label);font:inherit;font-size:16px;outline:none">
       <button class="btn primary sm" data-act="saveName">Save</button>
     </div>
-    <div class="notice">${ACCOUNT.user
-      ? 'Signed in as ' + (ACCOUNT.user.email || ACCOUNT.user.displayName || 'your account') + '. Your progress is saved to the account, so it follows you to another device.'
+    <div class="notice${ACCOUNT.user && ACCOUNT.sync !== 'ok' ? ' warn' : ''}">${ACCOUNT.user
+      ? (ACCOUNT.sync === 'ok'
+          ? 'Signed in as ' + (ACCOUNT.user.email || ACCOUNT.user.displayName || 'your account') + '. Your progress is saved to the account, so it follows you to another device.'
+          : 'Signed in as ' + (ACCOUNT.user.email || ACCOUNT.user.displayName || 'your account') + ', but this account is not saving yet. Everything here still lives on this device.')
       : 'Saved on this browser for now. Sign in from the Account row and your progress follows you to another device instead of living only here.'}</div>
     <div class="sec">This profile</div>
     <div class="list">
