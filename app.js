@@ -609,17 +609,38 @@ function toast(msg){
   clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), 2600);
 }
 const availCount = () => C.filter(c => !S.landed[c.id] && c.dist <= S.reach).length;
+/* minutes studied today, the number the streak is built from */
+const todayMs = () => { const k = dayKey(); return (S.sessions || []).filter(x => dayKey(new Date(x.t)) === k).reduce((t, x) => t + x.ms, 0); };
+const progressStrip = () => {
+  const st = streakInfo();
+  const hrs = totalMs() / 3600000;
+  const mins = Math.round(todayMs() / 60000);
+  return `<div class="strip">
+    <div><b>${fmtNum(S.reach)}</b><span>km reach</span></div>
+    <div><b>${hrs >= 10 ? Math.round(hrs) : hrs.toFixed(1)}</b><span>hours</span></div>
+    <div><b>${mins}</b><span>min today</span></div>
+    <div><b>${st.days}</b><span>day streak</span></div>
+  </div>
+  <div class="stripnote">${availCount()} countries in reach · ${landedCount()} landed</div>`;
+};
 const landedCount = () => Object.keys(S.landed).length;
 
-function renderChips(){
-  chipsEl.innerHTML =
-    `<span class="chip">reach <b>${fmtNum(S.reach)}</b> km</span>
-     <span class="chip"><b>${Math.floor(totalMs()/3600000)}</b> h studied</span>`;
+function renderChips(){ chipsEl.innerHTML = ''; }
+/* the subject row scrolls sideways; a soft fade on the right edge shows there is more,
+   and it disappears once the last chip is fully in view */
+function wireSubjFade(){
+  const sb = document.querySelector('.subjbar');
+  if (!sb) return;
+  const upd = () => sb.classList.toggle('at-end', sb.scrollLeft + sb.clientWidth >= sb.scrollWidth - 2);
+  sb.addEventListener('scroll', upd, {passive:true});
+  requestAnimationFrame(upd);
+  setTimeout(upd, 60);
 }
 function render(){
   resize();
   renderChips();
   renderPanel();
+  wireSubjFade();
   drawEarth();
   buildOverlays();
 }
@@ -668,8 +689,9 @@ function renderPanel(){
     const reachable = c.dist <= S.reach;
     const part = S.partial[c.id] || 0;
     panel.innerHTML = `<div class="card">
-      <div class="dest">${flagHTML(c,'lg')}<div><div class="nm">${c.en}</div>
-        <div class="meta">${c.sub} · ${fmtNum(c.dist)} km from ${S.home.label}</div></div></div>
+      <div class="dest">${flagHTML(c,'lg')}<div class="grow"><div class="nm">${c.en}</div>
+        <div class="meta">${c.sub} · ${fmtNum(c.dist)} km from ${S.home.label}</div></div>
+        ${!isLanded && reachable ? `<button class="sharelink" data-act="shareflight">Share</button>` : ''}</div>
       <div class="timer small">${fmtDur(c.mins)}</div>
       ${!isLanded && reachable ? `<div class="sub" style="margin-top:2px">Start now, land at ${clock12(new Date(Date.now() + c.mins*60000))}</div>` : ''}
       ${part > 0 && !isLanded ? `<div class="bar"><i style="width:${Math.min(100, part/(c.mins*60000)*100).toFixed(1)}%"></i></div>` : ''}
@@ -678,17 +700,16 @@ function renderPanel(){
       ${crewList().length > 1 ? `<div class="whofly"><span class="wf-label">Flying as</span>
         ${crewList().map(m => `<button class="wfchip ${crewActive().id === m.id ? 'on' : ''}" data-act="crewset" data-id="${m.id}"
           style="--c:${m.color}">${m.name}</button>`).join('')}</div>` : ''}
-      <div class="examrow"><div class="grow"><div class="nm">Exam mode</div>
-        <div class="meta">No pausing. Leaving the page loses the flight.</div></div>
-        <button class="switch ${S.exam?'on':''}" data-act="exam" aria-label="Exam mode"><i></i></button></div>` : ''}
       <div class="row" style="margin-top:14px">
         ${isLanded
           ? `<button class="btn ghost grow" data-act="close">Pick another country</button>`
           : reachable
             ? `<button class="btn primary grow" data-act="start">Start flight</button><button class="btn ghost" data-act="close">✕</button>`
             : `<button class="btn ghost grow" data-act="close">Locked — extend your reach</button>`}
-      </div>
-      ${!isLanded && reachable ? `<button class="linkbtn" data-act="shareflight">Copy a link that opens this flight</button>` : ''}
+      </div>` : ''}
+      ${!isLanded && reachable ? `<div class="examrow"><div class="grow"><div class="nm">Exam mode</div>
+        <div class="meta">No pausing. Leaving the page loses the flight.</div></div>
+        <button class="switch ${S.exam?'on':''}" data-act="exam" aria-label="Exam mode"><i></i></button></div>` : ''}
       <div class="formula">Flight time = great-circle distance ÷ 850 km/h + 30 min for taxi, climb and descent</div>
     </div>`;
     hintEl.style.opacity = 0;
@@ -696,15 +717,14 @@ function renderPanel(){
   }
   const d = dailyGet();
   panel.innerHTML = `<div class="card">
-    <div class="state"><span class="dot idle"></span> ${availCount()} countries in reach · ${landedCount()} landed</div>
+    ${progressStrip()}
     <div class="sub" style="margin-top:12px">Tap any country on the globe.<br>Its flight time is your study time.</div>
     <div class="row" style="margin-top:14px">
       ${d ? `<button class="btn sunset block" data-act="daily">Daily challenge · ${d.en} · ${fmtDur(d.mins)}</button>`
           : `<button class="btn ghost block" data-act="list">See countries</button>`}
     </div>
     <div class="row" style="margin-top:8px">
-      <button class="btn ghost grow" data-act="list">All countries</button>
-      <button class="btn ghost grow" data-act="loc">Use my location</button>
+      <button class="btn ghost block" data-act="list">All countries</button>
     </div>
     <div class="formula">Flight time = great-circle distance ÷ 850 km/h + 30 min for taxi, climb and descent</div>
   </div>`;
