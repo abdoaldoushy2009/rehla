@@ -453,6 +453,38 @@
 
   .crewcols .colA,.crewcols .colB{min-width:0}
 
+
+  /* ---------- first open: the gate ---------- */
+  .gate{position:fixed;inset:0;z-index:80;display:none;background:#F2F2F7;
+    padding:calc(env(safe-area-inset-top) + 8px) 0 0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+  html[data-theme="dark"] .gate{background:#000}
+  html[data-theme="glass"] .gate{background:#0E1014}
+  .gate.open{display:block}
+  body.gated #globe,body.gated .hud,body.gated #panel,body.gated #stage,body.gated #hint{visibility:hidden}
+  .gate .gwrap{max-width:440px;margin:0 auto;padding:28px 20px 40px}
+  .gate .gbrand{font-size:38px;font-weight:800;letter-spacing:-.035em;line-height:1.05;color:var(--label)}
+  .gate .gsub{font-size:15px;line-height:1.45;color:var(--label-2);margin:10px 0 26px}
+  .gate .gbtn{display:block;width:100%;border:0;border-radius:14px;font:inherit;font-size:17px;font-weight:600;
+    padding:16px;min-height:54px;cursor:pointer;margin-bottom:10px}
+  .gate .gbtn.primary{background:var(--accent);color:#fff}
+  .gate .gbtn.ghost{background:#fff;color:var(--label);box-shadow:0 0 0 .5px var(--sep)}
+  html[data-theme="dark"] .gate .gbtn.ghost{background:#1c1c1e}
+  html[data-theme="glass"] .gate .gbtn.ghost{background:rgba(255,255,255,.09)}
+  .gate .gbtn[disabled]{opacity:.55}
+  .gate .gor{text-align:center;font-size:13px;color:var(--label-3);margin:6px 0 12px}
+  .gate .gform{margin:0}
+  .gate .gform input{display:block;width:100%;box-sizing:border-box;border:0;border-radius:12px;
+    background:#fff;color:var(--label);font:inherit;font-size:17px;padding:15px 14px;margin-bottom:10px;
+    box-shadow:0 0 0 .5px var(--sep);outline:none}
+  html[data-theme="dark"] .gate .gform input{background:#1c1c1e}
+  html[data-theme="glass"] .gate .gform input{background:rgba(255,255,255,.09)}
+  .gate .gform input:focus{box-shadow:0 0 0 2px var(--accent)}
+  .gate .glink{display:block;width:100%;background:none;border:0;color:var(--accent);font:inherit;
+    font-size:15px;font-weight:500;padding:12px;min-height:44px;cursor:pointer}
+  .gate .gnote{font-size:14px;line-height:1.45;margin-top:14px;min-height:20px;color:var(--label-2)}
+  .gate .gnote.bad{color:var(--danger)}
+  .gate .gnote.good{color:var(--accent)}
+
   /* ---------- desktop: globe left, chrome beside it ---------- */
   @media (min-width:900px){
     #globe{width:calc(100% - 420px)}
@@ -511,6 +543,25 @@
 
 <section class="panel" id="panel"></section>
 
+
+<div class="gate" id="gate">
+  <div class="gwrap">
+    <div class="gbrand">Rehla</div>
+    <div class="gsub">One account keeps your flights, streak and passport with you, on every device.</div>
+    <button class="gbtn primary" data-g="google">Continue with Google</button>
+    <div class="gor">or</div>
+    <button class="gbtn ghost" data-g="email">Continue with email</button>
+    <div class="gform" id="gForm" hidden>
+      <input id="gEmail" type="email" inputmode="email" autocomplete="email" placeholder="Email" spellcheck="false">
+      <input id="gPass" type="password" autocomplete="current-password" placeholder="Password">
+      <button class="gbtn primary" data-g="signin">Sign in</button>
+      <button class="gbtn ghost" data-g="signup">Create account</button>
+      <button class="glink" data-g="reset">Forgot your password?</button>
+    </div>
+    <div class="gnote" id="gNote"></div>
+  </div>
+</div>
+
 <div class="sheet" id="sheet">
   <div class="backdrop" data-close="1"></div>
   <div class="body">
@@ -524,6 +575,6 @@
 <div class="toast" id="toast"></div>
 
 <script src="world.js?v=6"></script>
-<script type="module" src="app.js?v=89"></script>
+<script type="module" src="app.js?v=90"></script>
 </body>
 </html>
