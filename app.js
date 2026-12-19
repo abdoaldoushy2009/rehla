@@ -1697,6 +1697,9 @@ document.addEventListener('keydown', e => {
 showGate();
 gateBusy(true);
 gateNote('Checking your session…');
+/* if the auth layer never answers (slow network, blocked module), the form still
+   has to appear - a signed-in user who arrives late closes the gate anyway */
+setTimeout(() => { if (!ACCOUNT.user){ gateBusy(false); gateNote(''); } }, 6000);
 
 /* ============ account: real sign-in, guest still works ============ */
 let ACCOUNT = {user: null, note: '', sync: 'none'};   // sync: none | ok | fail
