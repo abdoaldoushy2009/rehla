@@ -935,7 +935,7 @@ function renderPanel(){
     panel.innerHTML = `<div class="card">
       <div class="dest">${flagHTML(c,'lg')}<div><div class="nm">${c.en}</div>
         <div class="meta">${c.sub} · ${fmtNum(c.dist)} km</div></div></div>
-      ${(c.f && c.f.length) ? `<div class="factcard" id="factcard"><span class="fc-dot"></span><span class="fc-txt">${c.f[0]}</span></div>` : ''}
+      ${(c.f && c.f.length) ? `<div class="factcard" id="factcard" data-act="countryinfo" role="button" aria-label="About ${c.en}"><span class="fc-dot"></span><span class="fc-txt">${c.f[0]}</span><span class="fc-more">›</span></div>` : ''}
       <div class="state" style="margin-top:10px"><span class="dot ${paused?'amber':'green'}"></span>
         ${paused ? 'Paused' : 'In flight'}${a.exam ? ' · exam mode' : ''}</div>
       <div class="timer" id="timer">${fmtClock(a.target - elapsed())}</div>
@@ -966,6 +966,7 @@ function renderPanel(){
         ${(S.start && S.start.id === c.id) ? `<span class="sharelink" style="color:#34c759">Start</span>`
           : `<button class="sharelink" data-act="setstart">Start here</button>`}
         ${!isLanded && reachable ? `<button class="sharelink" data-act="shareflight">Share</button>` : ''}</div>
+      ${(c.f && c.f.length) ? `<div class="factcard" data-act="countryinfo" role="button" aria-label="About ${c.en}"><span class="fc-dot"></span><span class="fc-txt">${c.f[0]}</span><span class="fc-more">›</span></div>` : ''}
       <div class="timer small">${fmtDur(c.mins)}</div>
       ${!isLanded && reachable ? `<div class="sub" style="margin-top:2px">Start now, land at ${clock12(new Date(Date.now() + c.mins*60000))}</div>` : ''}
       ${part > 0 && !isLanded ? `<div class="bar"><i style="width:${Math.min(100, part/(c.mins*60000)*100).toFixed(1)}%"></i></div>` : ''}
@@ -1191,6 +1192,7 @@ function openSheet(kind){
   if (kind === 'week')      sheetTitle.textContent = 'This week';
   if (kind === 'crew')      sheetTitle.textContent = 'Crew';
   if (kind === 'nav')       sheetTitle.textContent = 'Rehla';
+  if (kind === 'country')   sheetTitle.textContent = (sel && sel.en) || 'Country';
   if (kind === 'account')   sheetTitle.textContent = 'Account';
   if (kind === 'listen')    sheetTitle.textContent = 'Listen';
   sheet.dataset.kind = kind;
@@ -1203,7 +1205,7 @@ function openSheet(kind){
     : kind === 'profile' ? profileHTML()
     : kind === 'account' ? accountHTML()
     : kind === 'listen' ? listenHTML()
-    : navHTML();
+    : kind === 'country' ? countryHTML() : navHTML();
   /* every section is a page: a large title that scrolls away, and the bar
      title that takes its place once the page is scrolled */
   sheetContent.innerHTML = `<h1 class="ltitle">${sheetTitle.textContent}</h1>` + body;
@@ -1695,31 +1697,34 @@ function crewHTML(){
   const rows = crewStats().sort((a, b) => b.ms - a.ms);
   const st = streakInfo();
   const h = ms => ms >= 36000000 ? Math.round(ms / 3600000) : (ms / 3600000).toFixed(1);
+  const together = rows.reduce((n, r) => n + r.ms, 0);
+  const flights = S.flights || 0;
   const list = rows.map(r => `<div class="crewrow">
       <span class="crewdot" style="background:${r.m.color}"></span>
       <div class="grow"><div class="nm">${r.m.name}${r.m.id === 'me' ? ' <em>· this phone</em>' : ''}</div>
-        <div class="meta">${r.flights} flight${r.flights === 1 ? '' : 's'} · ${h(r.ms)} h</div></div>
+        <div class="meta">${r.flights} landing${r.flights === 1 ? '' : 's'} · ${h(r.ms)} h studied</div></div>
       ${r.m.id === 'me' ? '' : `<button class="crewx" data-act="crewdel" data-id="${r.m.id}" aria-label="Remove ${r.m.name}">✕</button>`}
     </div>`).join('');
-  return `<div class="notice">A crew on this device. Names are added here by hand and nothing leaves this phone. Flying together across different phones needs accounts and a server — that part is not built.</div>
+  return `<div class="notice">Names added here by hand, on this phone only. Flying together across different phones needs accounts and a server, which is not built.</div>
     <div class="crewcols">
       <div class="colA">
-        <div class="sec">Crew</div>
+        <div class="sec">Flying on this phone</div>
         ${list}
       </div>
       <div class="colB">
         <div class="sec">Add someone</div>
         <div class="crewadd"><input id="crewName" type="text" maxlength="16" placeholder="Their name" autocomplete="off">
           <button class="btn primary" data-act="crewadd">Add</button></div>
+        <div class="formula" style="margin-top:10px">Pick who is flying on the country card before you start a flight. Everyone here shares this globe and this passport.</div>
       </div>
     </div>
-    <div class="sec">Crew totals</div>
+    <div class="sec">Together</div>
     <div class="stats3">
-      <div><b>${h(totalMs())}</b><span>hours together</span></div>
-      <div><b>${Object.keys(S.landed).length}</b><span>flights</span></div>
+      <div><b>${h(together)}</b><span>hours</span></div>
+      <div><b>${flights}</b><span>flights</span></div>
       <div><b>${st.days}</b><span>day streak</span></div>
     </div>
-    <div class="formula">Pick who is flying on the country card before you start.<br>Everyone here flies the same globe and the same passport, on this device.<br>Reach ${fmtNum(S.reach)} km · ${Object.keys(S.landed).length} countries landed.</div>`;
+    <div class="formula">Reach ${fmtNum(S.reach)} km · ${Object.keys(S.landed).length} countries landed.</div>`;
 }
 
 /* ============ badges and month comparison ============ */
@@ -1820,6 +1825,39 @@ function progressHTML(){
     ${rbars}
     <div class="formula">${h(totalMs())} h studied · ${S.flights} flights · ${done} countries<br>Reach ${fmtNum(S.reach)} km — every landing adds ${STEP} km.</div>`;
 }
+function countryHTML(){
+  /* Every country's page: the sourced structural record, nothing invented.
+     Facts come from the world data (capital, currency, independence, area, population),
+     and a country with no sourced facts simply shows none. */
+  const c = sel;
+  if (!c) return `<div class="empty">Pick a country on the globe first.</div>`;
+  const landed = !!S.landed[c.id];
+  const reachable = c.dist <= S.reach;
+  const facts = (c.f || []);
+  return `<div class="dest" style="margin:6px 2px 14px">${flagHTML(c,'lg')}
+      <div class="grow"><div class="meta" style="font-size:14px">${c.sub} · ${c.reg}</div>
+        ${c.ar ? `<div class="nm" style="font-size:17px;margin-top:2px">${c.ar}</div>` : ''}</div></div>
+    <div class="list">
+      <div class="item"><div class="grow"><div class="nm">${fmtDur(c.mins)}</div>
+        <div class="meta">Study time from ${origin().label}</div></div>
+        <span class="tag">${fmtNum(c.dist)} km</span></div>
+      <div class="item"><div class="grow"><div class="nm">${landed ? 'Landed' : reachable ? 'In reach' : 'Beyond your reach'}</div>
+        <div class="meta">${landed ? 'In your passport since ' + dayLabel(S.landed[c.id] && S.landed[c.id].at)
+          : reachable ? 'You can fly this one today'
+          : fmtNum(Math.max(0, c.dist - S.reach)) + ' km further than your reach'}</div></div></div>
+    </div>
+    ${facts.length ? `<div class="sec">About ${c.en}</div>
+      <div class="list">${facts.map(f => `<div class="item"><div class="grow"><div class="meta" style="font-size:15px;color:var(--label)">${f}</div></div></div>`).join('')}</div>`
+      : `<div class="sec">About ${c.en}</div><div class="empty inline">No sourced facts for this country yet.</div>`}
+    <div class="row" style="margin-top:14px">
+      ${landed ? `<button class="btn ghost grow" data-act="close">Close</button>`
+        : reachable ? `<button class="btn primary grow" data-act="start">Start flight</button><button class="btn ghost" data-act="close">✕</button>`
+        : `<button class="btn ghost grow" data-act="close">Close</button>`}
+    </div>
+    <div class="formula">Flight time = great-circle distance to the capital ÷ 850 km/h + 30 min for taxi, climb and descent.<br>
+    Facts are structural and sourced from the country data; where one is missing it is left out.</div>`;
+}
+
 function navHTML(){
   /* The phone's island: the same five destinations the desktop capsule carries,
      at full size, with room for a line about each. No settings live here. */
@@ -1865,8 +1903,9 @@ function listenHTML(){
            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
            referrerpolicy="strict-origin-when-cross-origin"
            style="border:0;border-radius:12px;display:block;background:#000"></iframe>`
-      : `<div style="height:215px;border-radius:12px;border:1px dashed var(--sep);
-           display:flex;align-items:center;justify-content:center;color:var(--label-3);font-size:13px">Not linked yet</div>`;
+      : `<div class="list" style="background:var(--fill-1)"><div class="item" style="background:none">
+           <div class="grow"><div class="nm">Not set up yet</div>
+           <div class="meta">The playlist link has not been added, so nothing plays here.</div></div></div></div>`;
     return `<div style="padding:14px">
       <div class="nm" style="font-size:16px;font-weight:700;letter-spacing:-.01em">${p.title}</div>
       <div style="font-size:13px;color:var(--label-2);margin:1px 0 10px">${p.sub}</div>${body}</div>`;
@@ -2560,6 +2599,7 @@ document.addEventListener('click', e => {
     }
     if (a === 'account'){ openSheet('account'); return; }
     if (a === 'go'){ openSheet(actEl.dataset.to); return; }
+    if (a === 'countryinfo'){ if (sel) openSheet('country'); return; }
     if (a === 'google' || a === 'emailsignin' || a === 'emailsignup' || a === 'signout'){
       accountAction(a); return;
     }
