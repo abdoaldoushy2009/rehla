@@ -1248,7 +1248,7 @@ const BOOK = { page: 0 };
 /* the name that goes on the data page: his full legal Latin form, given for
    documents. The app's own UI keeps the short name. */
 const LEGAL_NAME = 'Abdalrahman Aldoushy Abdalkarim Ahmed';
-const STAMP_INK = ['#8d2f37','#1f4b6e','#2f5d3a','#6b4a1f','#452f5d','#7a3b1f'];
+const STAMP_INK = ['#1f4b8f','#1b1b1b','#3a2b6b','#15564a','#6b1f2a'];
 
 /* Each emblem is drawn from that country's own symbols. Anything not drawn
    here falls back to a rosette struck in the country's own flag colours, so
@@ -1303,17 +1303,103 @@ const dateShort = ts => {
   const M = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
   return `${String(d.getDate()).padStart(2,'0')} ${M[d.getMonth()]} ${d.getFullYear()}`;
 };
+/* ---------- stamps ----------
+   Real passport stamps, redrawn. The shapes and the placement follow photos of
+   actual stamps held in Wikimedia Commons' passport-stamp collections: Schengen
+   and Egyptian stamps are oval, Japan's is a circle, Turkey's and Morocco's are
+   rectangles with a double rule. Nothing here is a copy of a photograph: each is
+   drawn in vector so it stays sharp and can carry the date, and the ink colour
+   follows the colour that country's control actually uses. The capital city is
+   the "port" line, because a study flight lands in the capital, and the small
+   crest is the country's own mark. */
+const STYLE = {
+  EGY:{s:'ovalarc', ink:'#1f4b8f', ar:'جمهورية مصر العربية'},
+  JPN:{s:'circle',  ink:'#2a5fa8'},
+  TUR:{s:'rect',    ink:'#1b1b1b', hdr:'TÜRKİYE CUMHURİYETİ'},
+  MAR:{s:'rect',    ink:'#1f4b6e', hdr:'ROYAUME DU MAROC', ar:'المملكة المغربية'},
+  DZA:{s:'rect',    ink:'#1b1b1b'}, TUN:{s:'rect', ink:'#1f4b8f'},
+  SAU:{s:'rect',    ink:'#15564a'}, ARE:{s:'rect', ink:'#1b1b1b'},
+  QAT:{s:'rect',    ink:'#6b1f2a'}, JOR:{s:'rect', ink:'#1b1b1b'},
+  LBN:{s:'rect',    ink:'#15564a'}, PSE:{s:'rect', ink:'#1b1b1b'},
+  USA:{s:'oval',    ink:'#1b1b1b'}, CAN:{s:'rect', ink:'#1b1b1b'},
+  GBR:{s:'oval',    ink:'#3a2b6b'},
+  FRA:{s:'schengen',ink:'#1b1b1b'}, DEU:{s:'schengen',ink:'#1b1b1b'},
+  ITA:{s:'schengen',ink:'#1b1b1b'}, ESP:{s:'schengen',ink:'#1b1b1b'},
+  PRT:{s:'schengen',ink:'#1b1b1b'}, GRC:{s:'schengen',ink:'#1b1b1b'},
+  NLD:{s:'schengen',ink:'#1b1b1b'}, SWE:{s:'schengen',ink:'#1b1b1b'},
+  IRL:{s:'oval',    ink:'#15564a'}, CHE:{s:'schengen',ink:'#1b1b1b'},
+  BRA:{s:'oval',    ink:'#1b1b1b'}, RUS:{s:'rect', ink:'#1b1b1b'},
+  KEN:{s:'rect',    ink:'#1b1b1b'}, ZAF:{s:'rect', ink:'#1b1b1b'},
+  PAK:{s:'rect',    ink:'#15564a'}
+};
+const capitalOf = c => {
+  const f = (c.f || []).find(x => /^Capital:/i.test(x));
+  if (!f) return '';
+  return f.replace(/^Capital:\s*/i, '').replace(/\s*\(.*$/, '').replace(/[,\s]*D\.C\.?$/i, '')
+          .split(/[;,]/)[0].trim().toUpperCase();
+};
+const dateStamp = ts => {
+  const d = new Date(ts);
+  const M = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+  return `${String(d.getDate()).padStart(2,'0')} ${M[d.getMonth()]}. ${d.getFullYear()}`;
+};
 function stampSVG(c, l, i){
-  const ink = stampInk(c.id), pid = 'sp' + i;
-  const name = String(c.en || '').toUpperCase().slice(0, 22);
-  const inner = EMBLEM[c.id] || rosette(c);
-  return `<div class="stmp-w" style="--tilt:${(hexOf(c.id) % 9) - 4}deg">
+  const st = STYLE[c.id] || {s:'oval'};
+  const ink = st.ink || stampInk(c.id);
+  const name = String(c.en || '').toUpperCase();
+  const cap = capitalOf(c);
+  const date = dateStamp(l.at);
+  const crest = EMBLEM[c.id] || rosette(c);
+  const tilt = (hexOf(c.id) % 9) - 4;
+  const box = (x,y,w,h,sw,o) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="none" stroke="${ink}" stroke-width="${sw}" opacity="${o||1}"/>`;
+  const cr = (x,y,sc) => `<g transform="translate(${x} ${y}) scale(${sc})" fill="none" stroke="${ink}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity=".85">${crest}</g>`;
+  const ENTRY = (x,y) => `<text x="${x}" y="${y}" font-size="5.6" letter-spacing="1.5" fill="${ink}" text-anchor="middle" opacity=".8">ENTRY</text>`;
+  let art = '';
+  if (st.s === 'rect'){
+    art = box(9,25,102,72,2.4) + box(13,29,94,64,.9,.85)
+        + `<text x="60" y="41" font-size="6.6" font-weight="700" letter-spacing=".7" fill="${ink}" text-anchor="middle">${(st.hdr || name).slice(0,24)}</text>`
+        + (st.ar ? `<text x="60" y="50" font-size="6.2" fill="${ink}" text-anchor="middle" opacity=".85">${st.ar}</text>` : '')
+        + `<text x="60" y="${st.ar ? 62 : 58}" font-size="11" font-weight="700" letter-spacing=".5" fill="${ink}" text-anchor="middle">${cap.slice(0,13) || 'ENTRY'}</text>`
+        + `<text x="60" y="76" font-size="9.8" font-weight="700" letter-spacing=".6" fill="${ink}" text-anchor="middle">${date}</text>`
+        + ENTRY(60,88) + cr(34,83,.26);
+  } else if (st.s === 'schengen'){
+    art = `<ellipse cx="60" cy="62" rx="50" ry="35" fill="none" stroke="${ink}" stroke-width="2.2"/>`
+        + `<ellipse cx="60" cy="62" rx="45" ry="30" fill="none" stroke="${ink}" stroke-width=".8" opacity=".55"/>`
+        + `<text x="60" y="41" font-size="7.8" font-weight="700" letter-spacing="1.5" fill="${ink}" text-anchor="middle">${name.slice(0,12)}</text>`
+        + Array.from({length:8},(_,k)=>{const a2=k*Math.PI/4, x=26+Math.cos(a2)*5.6, y=56+Math.sin(a2)*5.6; return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.15" fill="${ink}" opacity=".9"/>`;}).join('')
+        + `<text x="36" y="57" font-size="5.6" font-weight="700" letter-spacing=".4" fill="${ink}" text-anchor="middle">ENTRY</text>`
+        + `<path d="M35 66 H42 M39 63 l3 3 -3 3" fill="none" stroke="${ink}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>`
+        + box(57,50,47,17,1,.9)
+        + `<text x="80.5" y="61.5" font-size="6.4" font-weight="700" fill="${ink}" text-anchor="middle">${date}</text>`
+        + `<text x="60" y="84" font-size="5.6" letter-spacing="1.2" fill="${ink}" text-anchor="middle" opacity=".8">IMMIGRATION</text>`;
+  } else if (st.s === 'circle'){
+    art = `<circle cx="60" cy="60" r="42" fill="none" stroke="${ink}" stroke-width="2.4"/>`
+        + `<circle cx="60" cy="60" r="37" fill="none" stroke="${ink}" stroke-width=".8" opacity=".5"/>`
+        + `<text x="60" y="47" font-size="14" font-weight="700" fill="${ink}" text-anchor="middle" letter-spacing="1">入国</text>`
+        + `<text x="60" y="61" font-size="8.2" font-weight="700" letter-spacing="2" fill="${ink}" text-anchor="middle">JAPAN</text>`
+        + `<text x="60" y="75" font-size="8.8" font-weight="700" letter-spacing=".6" fill="${ink}" text-anchor="middle">${date}</text>`
+        + `<text x="60" y="87" font-size="5.6" letter-spacing="1" fill="${ink}" text-anchor="middle" opacity=".8">IMMIGRATION</text>`;
+  } else if (st.s === 'ovalarc'){
+    const pid = 'sp' + i;
+    art = `<defs><path id="${pid}" d="M60 60 m-39 0 a39 39 0 1 1 78 0"/></defs>`
+        + `<ellipse cx="60" cy="62" rx="50" ry="35" fill="none" stroke="${ink}" stroke-width="2.2"/>`
+        + `<ellipse cx="60" cy="62" rx="45" ry="30" fill="none" stroke="${ink}" stroke-width=".8" opacity=".55"/>`
+        + `<text fill="${ink}" font-size="8" font-weight="700" letter-spacing="2.2"><textPath href="#${pid}" startOffset="50%" text-anchor="middle">${name.slice(0,12)}</textPath></text>`
+        + `<text x="60" y="51" font-size="6.2" fill="${ink}" text-anchor="middle" opacity=".9">${st.ar || ''}</text>`
+        + `<text x="60" y="64" font-size="10.2" font-weight="700" letter-spacing=".8" fill="${ink}" text-anchor="middle">${cap.slice(0,12) || 'ENTRY'}</text>`
+        + `<text x="60" y="77" font-size="8.8" font-weight="700" fill="${ink}" text-anchor="middle">${date}</text>`
+        + ENTRY(60,88) + cr(34,83,.26);
+  } else {
+    art = `<ellipse cx="60" cy="62" rx="50" ry="35" fill="none" stroke="${ink}" stroke-width="2.2"/>`
+        + `<ellipse cx="60" cy="62" rx="45" ry="30" fill="none" stroke="${ink}" stroke-width=".8" opacity=".55"/>`
+        + `<text x="60" y="43" font-size="7.2" font-weight="700" letter-spacing="1.1" fill="${ink}" text-anchor="middle">${name.slice(0,14)}</text>`
+        + `<text x="60" y="59" font-size="10" font-weight="700" letter-spacing=".6" fill="${ink}" text-anchor="middle">${cap.slice(0,12) || 'ENTRY'}</text>`
+        + `<text x="60" y="72" font-size="8.8" font-weight="700" fill="${ink}" text-anchor="middle">${date}</text>`
+        + ENTRY(60,84) + cr(34,80,.24);
+  }
+  return `<div class="stmp-w" style="--tilt:${tilt}deg">
     <svg viewBox="0 0 120 120" role="img" aria-label="${name} stamp">
-      <defs><path id="${pid}" d="M60 60 m-45 0 a45 45 0 1 1 90 0 a45 45 0 1 1 -90 0"/></defs>
-      <g fill="none" stroke="${ink}" opacity=".92"><circle cx="60" cy="60" r="53" stroke-width="2.6"/><circle cx="60" cy="60" r="46" stroke-width="1.1"/></g>
-      <text transform="rotate(-90 60 60)" fill="${ink}" font-size="8.8" font-weight="700" letter-spacing="1.5"><textPath href="#${pid}" startOffset="50%" text-anchor="middle">${name}</textPath></text>
-      <g transform="translate(60 57)" color="${ink}" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${inner}</g>
-      <text x="60" y="87" fill="${ink}" font-size="8.2" font-weight="600" letter-spacing=".5" text-anchor="middle">${dateShort(l.at)}</text>
+      <g font-family="ui-monospace,SFMono-Regular,Menlo,monospace">${art}</g>
     </svg></div>`;
 }
 
@@ -1365,6 +1451,7 @@ function stampsLeafHTML(leaf, no){
   return `<div class="bk-page">
     <div class="bk-h">ENTRY STAMPS${leaf.ids.length ? ' · ' + (leaf.from + 1) + '–' + (leaf.from + leaf.ids.length) : ''}</div>
     <div class="stamps">${cells}</div>${blank}
+    <div class="bk-note">Each stamp marks a study flight you finished. They are a keepsake of the work, not immigration stamps.</div>
     <div class="bk-no">${no}</div>
   </div>`;
 }
