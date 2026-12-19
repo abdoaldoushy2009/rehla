@@ -2036,13 +2036,13 @@ function mergeProgress(local, remote){
   }
   /* the profile merges field by field: a device that has never had a photo must
      take the photo from the account, not overwrite it with an empty one */
-  const pa = a.profile || {}, pb = b.profile || {};
+  const profA = a.profile || {}, profB = b.profile || {};
   out.profile = {
-    name:   pa.name   || pb.name   || '',
-    desc:   pa.desc   || pb.desc   || '',
-    photo:  pa.photo  || pb.photo  || '',
-    locale: pa.locale || pb.locale || '',
-    given:  pa.given  || pb.given  || ''
+    name:   profA.name   || profB.name   || '',
+    desc:   profA.desc   || profB.desc   || '',
+    photo:  profA.photo  || profB.photo  || '',
+    locale: profA.locale || profB.locale || '',
+    given:  profA.given  || profB.given  || ''
   };
   out.landed = landed;
   out.reach = Math.max(a.reach || 0, b.reach || 0);
