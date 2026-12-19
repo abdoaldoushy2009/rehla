@@ -1190,7 +1190,7 @@ function openSheet(kind){
   if (kind === 'profile')   sheetTitle.textContent = 'Profile';
   if (kind === 'week')      sheetTitle.textContent = 'This week';
   if (kind === 'crew')      sheetTitle.textContent = 'Crew';
-  if (kind === 'menu')      sheetTitle.textContent = 'Settings';
+  if (kind === 'nav')       sheetTitle.textContent = 'Rehla';
   if (kind === 'account')   sheetTitle.textContent = 'Account';
   if (kind === 'listen')    sheetTitle.textContent = 'Listen';
   sheet.dataset.kind = kind;
@@ -1203,7 +1203,7 @@ function openSheet(kind){
     : kind === 'profile' ? profileHTML()
     : kind === 'account' ? accountHTML()
     : kind === 'listen' ? listenHTML()
-    : menuHTML();
+    : navHTML();
   /* every section is a page: a large title that scrolls away, and the bar
      title that takes its place once the page is scrolled */
   sheetContent.innerHTML = `<h1 class="ltitle">${sheetTitle.textContent}</h1>` + body;
@@ -1796,40 +1796,21 @@ function progressHTML(){
     ${rbars}
     <div class="formula">${h(totalMs())} h studied · ${S.flights} flights · ${done} countries<br>Reach ${fmtNum(S.reach)} km — every landing adds ${STEP} km.</div>`;
 }
-function menuHTML(){
-  /* Settings, not a second navigation menu. Every destination lives in the island;
-     this holds only what has no home there: appearance, profile, the read-only
-     views, where flights start, and the two destructive controls. */
-  return `<div class="sec" style="margin-top:4px">Appearance</div>
-    <div class="seg">${THEMES.map(([id,label]) => `<button data-theme-set="${id}" class="${currentTheme()===id?'on':''}">${label}</button>`).join('')}</div>
-    <div class="sec">You</div>
-    <div class="list">
-    <div class="item" data-act="profile"><div class="grow"><div class="nm">${profileName() || 'Profile'}</div>
-      <div class="meta">Saved on this browser only</div></div><span class="tag">${profileName() ? 'local' : 'set name'}</span></div>
-    <div class="item" data-act="startinfo"><div class="grow"><div class="nm">Start</div>
-      <div class="meta">${startIsChosen() ? 'Flights take off from the country you picked' : 'Flights take off from where you are'} · tap a country, then Start here</div></div><span class="tag">${origin().label}</span></div>
-    <div class="item" data-act="loc"><div class="grow"><div class="nm">Use my real location</div>
-      <div class="meta">Start from where you are now (${S.home.label})</div></div></div>
-    </div>
-    <div class="sec">Reading</div>
-    <div class="list">
-    <div class="item" data-act="journey"><div class="grow"><div class="nm">Journey</div>
-      <div class="meta">The route ahead, stop by stop</div></div><span class="tag">${Object.keys(S.landed).length}</span></div>
-    <div class="item" data-act="progress"><div class="grow"><div class="nm">Progress</div>
-      <div class="meta">World share, continents, hours studied</div></div></div>
-    <div class="item" data-act="week"><div class="grow"><div class="nm">This week</div>
-      <div class="meta">Days, subjects and your best time of day</div></div></div>
-    </div>
-    <div class="sec">Reset</div>
-    <div class="list">
-    <div class="item" data-act="reset"><div class="grow"><div class="nm" style="color:var(--danger)">Reset progress</div>
-      <div class="meta">Erase every flight and the passport</div></div></div>
-    </div>
-  <div class="formula">Great-circle distance from you to the country's capital, ÷ 850 km/h, + 30 min for taxi, climb and descent.<br>
-  Flags from flagcdn, country shapes from Natural Earth.</div>`;
+function navHTML(){
+  /* The phone's island: the same five destinations the desktop capsule carries,
+     at full size, with room for a line about each. No settings live here. */
+  const landed = Object.keys(S.landed || {}).length;
+  const rows = [
+    ['countries','Countries', `${C.length} countries · distance and flight time`, ''],
+    ['passport','Passport', landed ? `${landed} landed, with dates` : 'Every country you land, with dates', String(landed)],
+    ['crew','Crew', 'Fly together on this device', String(crewList().length)],
+    ['listen','Listen', 'Quran and nasheeds while you fly', S.listen ? 'on' : ''],
+    ['account','Account', ACCOUNT.user ? (ACCOUNT.user.email || ACCOUNT.user.displayName || 'signed in') : 'Save your progress and keep it on every device', ACCOUNT.user ? (ACCOUNT.sync === 'ok' ? 'saved' : 'not saving') : 'guest']
+  ];
+  return `<div class="list" style="margin-top:6px">` + rows.map(([to,nm,meta,tag]) =>
+    `<div class="item" data-act="go" data-to="${to}"><div class="grow"><div class="nm">${nm}</div>
+      <div class="meta">${meta}</div></div>${tag ? `<span class="tag">${tag}</span>` : ''}</div>`).join('') + `</div>`;
 }
-
-
 
 /* ============ listen: two playlists, nothing else ============ */
 /* Fixed pair of playlists, both from Abdo's own Spotify account. No search, no
@@ -2201,9 +2182,31 @@ function accountHTML(){
       <div class="meta">The day this record began</div></div><span class="tag">${joinedTxt}</span></div>
     ${(S.profile && S.profile.locale) ? `<div class="item"><div class="grow"><div class="nm">Language</div>
       <div class="meta">What Google reports for your account</div></div><span class="tag">${S.profile.locale}</span></div>` : ''}
-    <div class="item" data-act="menu"><div class="grow"><div class="nm">Appearance</div>
-      <div class="meta">Glass, Dark or Light</div></div><span class="tag">${themeLabel}</span></div>
   </div>
+
+  <div class="sec">Appearance</div>
+  <div class="seg">${THEMES.map(([id,label]) => `<button data-theme-set="${id}" class="${currentTheme()===id?'on':''}">${label}</button>`).join('')}</div>
+
+  <div class="sec">Where flights start</div>
+  <div class="list">
+    <div class="item" data-act="startinfo"><div class="grow"><div class="nm">Start</div>
+      <div class="meta">${startIsChosen() ? 'Flights take off from the country you picked' : 'Flights take off from where you are'} · tap a country, then Start here</div></div><span class="tag">${origin().label}</span></div>
+    <div class="item" data-act="loc"><div class="grow"><div class="nm">Use my real location</div>
+      <div class="meta">Start from where you are now (${S.home.label})</div></div></div>
+  </div>
+
+  <div class="sec">Your progress</div>
+  <div class="list">
+    <div class="item" data-act="journey"><div class="grow"><div class="nm">Journey</div>
+      <div class="meta">The route ahead, stop by stop</div></div><span class="tag">${done.length}</span></div>
+    <div class="item" data-act="progress"><div class="grow"><div class="nm">Progress</div>
+      <div class="meta">World share, continents, hours studied</div></div></div>
+    <div class="item" data-act="week"><div class="grow"><div class="nm">This week</div>
+      <div class="meta">Days, subjects and your best time of day</div></div></div>
+    <div class="item" data-act="reset"><div class="grow"><div class="nm" style="color:var(--danger)">Reset progress</div>
+      <div class="meta">Erase every flight and the passport</div></div></div>
+  </div>
+
   <div class="row" style="margin-top:12px"><button class="btn ghost block" data-act="signout">Sign out</button></div>
   <div class="formula">${ok
     ? 'Everything here is saved to this account, so it follows you to another device.'
@@ -2412,8 +2415,6 @@ function profileHTML(){
     <div class="list">
       <div class="item"><div class="grow"><div class="nm">Name</div>
         <div class="meta">What the app calls you</div></div><span class="tag">${nm || 'not set'}</span></div>
-      <div class="item" data-act="menu"><div class="grow"><div class="nm">Appearance</div>
-        <div class="meta">Glass, Dark or Light</div></div><span class="tag">${themeLabel}</span></div>
       <div class="item" data-act="startinfo"><div class="grow"><div class="nm">Start</div>
         <div class="meta">Every distance is measured from here</div></div><span class="tag">${origin().label || 'Assiut'}</span></div>
     </div>
@@ -2534,6 +2535,7 @@ document.addEventListener('click', e => {
       return;
     }
     if (a === 'account'){ openSheet('account'); return; }
+    if (a === 'go'){ openSheet(actEl.dataset.to); return; }
     if (a === 'google' || a === 'emailsignin' || a === 'emailsignup' || a === 'signout'){
       accountAction(a); return;
     }
@@ -2644,7 +2646,7 @@ document.addEventListener('click', e => {
     $('modal').classList.remove('open');
   }
 });
-$('btnMenu').addEventListener('click', () => openSheet('menu'));
+$('btnNav').addEventListener('click', () => openSheet('nav'));
 /* the top capsule: the mark goes home, each link opens its section */
 for (const b of document.querySelectorAll('[data-nav]')){
   b.addEventListener('click', () => {
