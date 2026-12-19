@@ -11,6 +11,7 @@ const SUBJECTS = ['Math','English','Physics','Chemistry','Biology','Arabic','His
 const fresh = () => ({home:{...HOME0}, landed:{}, reach:BASE_REACH, flights:0, sessions:[], partial:{}, subject:'General',
                       daily:null, active:null, streak:0, lastDay:null, bestStreak:0});
 let S = (()=>{ try{ const r = localStorage.getItem(STORE); return r ? Object.assign(fresh(), JSON.parse(r)) : fresh(); }catch(e){ return fresh(); } })();
+if (S.home && Math.abs(S.home.lat - HOME0.lat) < 0.01 && Math.abs(S.home.lon - HOME0.lon) < 0.01) S.home = {...HOME0};
 const save = ()=>{ try{ localStorage.setItem(STORE, JSON.stringify(S)); }catch(e){} };
 
 /* ============ geo ============ */
@@ -250,7 +251,7 @@ function addRing(){
     pts.push(V(p.lat, p.lon, R * 1.002));
   }
   const g = new THREE.BufferGeometry().setFromPoints(pts);
-  overlays.add(new THREE.Line(g, lineMat(0x35e0ff, 0.28)));
+  overlays.add(new THREE.Line(g, lineMat(0x9fe9ff, 0.16)));
 }
 function arcPoints(a, b, lift = 0.22, n = 72){
   const A = a.clone().normalize(), B = b.clone().normalize(), out = [];
