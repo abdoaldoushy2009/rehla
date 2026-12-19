@@ -485,6 +485,22 @@
   .gate .gnote.bad{color:var(--danger)}
   .gate .gnote.good{color:var(--accent)}
 
+  /* ---------- short landscape (phone on its side): globe left, card beside it ---------- */
+  @media (max-height:560px) and (orientation:landscape){
+    #globe{width:calc(100% - 360px)}
+    .vignette{background:radial-gradient(55% 75% at 28% 45%, transparent 38%, rgba(0,0,0,.5) 100%)}
+    .hud{padding:10px 12px 0}
+    .panel{left:auto;right:10px;bottom:auto;top:50%;transform:translateY(-50%);width:340px;padding:0}
+    .card{padding:10px 10px 8px;border-radius:16px;max-width:none}
+    .card .strip{gap:5px}
+    .card .strip .cell{padding:6px 4px 5px}
+    .card .strip b{font-size:16px}
+    .card .strip span{font-size:10px}
+    .timer{font-size:40px}
+    .timer.small{font-size:30px}
+    .btn{padding:11px 14px;font-size:15px}
+  }
+
   /* ---------- desktop: globe left, chrome beside it ---------- */
   @media (min-width:900px){
     #globe{width:calc(100% - 420px)}
@@ -575,6 +591,6 @@
 <div class="toast" id="toast"></div>
 
 <script src="world.js?v=6"></script>
-<script type="module" src="app.js?v=91"></script>
+<script type="module" src="app.js?v=92"></script>
 </body>
 </html>
