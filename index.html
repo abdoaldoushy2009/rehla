@@ -159,6 +159,16 @@
   .facts li::before{content:'';display:inline-block;width:5px;height:5px;border-radius:50%;
     background:var(--accent);margin-right:9px;vertical-align:middle}
 
+
+  .subjbar{display:flex;gap:6px;overflow-x:auto;padding:2px 0 4px;margin-top:12px;-webkit-overflow-scrolling:touch}
+  .subj{flex:none;border:1px solid var(--line-strong);background:rgba(255,255,255,.04);color:var(--muted);
+    font-family:var(--ui);font-size:12px;font-weight:600;padding:7px 12px;border-radius:99px;cursor:pointer}
+  .subj.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .ach{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
+  .ach>div{display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.03);
+    border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .ach b{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+  .ach span{font-size:13px;font-weight:600}
   .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));
     background:rgba(16,21,29,.97);border:1px solid var(--line-strong);color:var(--ink);font-size:12.5px;
     padding:11px 17px;border-radius:99px;z-index:80;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;
@@ -199,6 +209,6 @@
 <div class="toast" id="toast"></div>
 
 <script src="world.js?v=4"></script>
-<script type="module" src="app.js?v=10"></script>
+<script type="module" src="app.js?v=11"></script>
 </body>
 </html>
