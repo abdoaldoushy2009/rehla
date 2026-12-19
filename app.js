@@ -1226,15 +1226,28 @@ function openSheet(kind){
 }
 const flagImg = c => `<img src="https://flagcdn.com/w80/${(c.c2 || '').toLowerCase()}.png" alt=""
   width="30" height="20" loading="lazy" style="display:block;width:30px;height:20px;object-fit:cover;border-radius:3px">`;
+function dayLabel(ts){
+  if (!ts) return '';
+  const d = new Date(ts);
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
 function rowHTML(c){
   const landed = !!S.landed[c.id];
   const reachable = c.dist <= S.reach;
   const cls = landed ? 'landed' : reachable ? 'avail' : 'locked';
-  const tag = landed ? 'landed' : reachable ? 'open' : 'locked';
+  /* three states, each with the one thing that answers "what happens if I pick this":
+     open = the flight time, landed = the day it landed, locked = the distance still
+     missing before it is in reach */
+  const meta = landed
+    ? `${fmtNum(c.dist)} km · landed ${dayLabel(S.landed[c.id] && S.landed[c.id].at)}`
+    : reachable
+      ? `${fmtNum(c.dist)} km away`
+      : `${fmtNum(Math.max(0, c.dist - S.reach))} km beyond your reach`;
+  const tag = landed ? 'landed' : reachable ? fmtDur(c.mins) : 'locked';
   return `<div class="item ${cls}" data-pick="${c.id}">
     <span class="flagbox" style="width:34px;height:24px;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:4px">${flagImg(c)}</span>
     <div class="grow"><div class="nm">${c.en}</div>
-      <div class="meta">${fmtNum(c.dist)} km · ${fmtDur(c.mins)}</div></div>
+      <div class="meta">${meta}</div></div>
     <span class="tag">${tag}</span></div>`;
 }
 function listHTML(){
@@ -1249,10 +1262,21 @@ function listHTML(){
   const seg = `<div class="seg" style="margin:2px 0 10px">${chip(0,'All')}${chip(30,'30 min')}${chip(60,'1 hour')}${chip(120,'2 hours')}</div>`;
   if (!avail.length && !landed.length && !far.length)
     return seg + `<div class="empty">Nothing fits ${cap} minutes. Raise the filter or study longer.</div>`;
-  return seg + `<div class="sec">In reach (${avail.length})</div><div class="list">${avail.map(rowHTML).join('')}</div>
-    <div class="sec">Landed (${landed.length})</div>
-    ${landed.length ? `<div class="list">${landed.map(rowHTML).join('')}</div>` : '<div class="sub" style="margin:6px 4px">Nothing yet</div>'}
-    <div class="sec">Out of reach (${far.length})</div><div class="list">${far.map(rowHTML).join('')}</div>`;
+  const soonest = far.slice().sort((a,b) => a.dist - b.dist)[0];
+  return seg
+    + `<div class="sec">In reach now (${avail.length})</div>`
+    + (avail.length
+        ? `<div class="list">${avail.map(rowHTML).join('')}</div>`
+        : `<div class="empty inline">Nothing open in reach${cap ? ' under ' + fmtDur(cap) : ''}. Land a shorter flight and the next one opens.</div>`)
+    + `<div class="sec">Landed (${landed.length})</div>`
+    + (landed.length
+        ? `<div class="list">${landed.map(rowHTML).join('')}</div>`
+        : `<div class="empty inline">No countries landed yet. Finish one flight and it moves up here with its date.</div>`)
+    + `<div class="sec">Beyond your reach (${far.length})</div>`
+    + (soonest
+        ? `<div class="sub" style="margin:2px 6px 8px">Closest is ${soonest.en}, ${fmtNum(Math.max(0, soonest.dist - S.reach))} km further than you can fly today.</div>`
+        : '')
+    + `<div class="list">${far.map(rowHTML).join('')}</div>`;
 }
 /* ============ passport: a booklet you turn ============ */
 const BOOK = { page: 0 };
