@@ -1,0 +1,58 @@
+/* Accounts for Rehla.
+   The Firebase web config below is public by design (it ships in every Firebase
+   web app); it is not a secret and grants nothing on its own. Access is limited by
+   the Firestore rules, which only ever let a signed-in user read and write their
+   own record. Passwords are held by Firebase Authentication, never by this app. */
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword,
+         createUserWithEmailAndPassword, onAuthStateChanged, signOut,
+         sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
+import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
+
+const CFG = {
+  apiKey: 'AIzaSyD1ZryeCrw6lq788noGPCc6JJlIwF0-Cl4',
+  authDomain: 'rehla-c6641.firebaseapp.com',
+  projectId: 'rehla-c6641',
+  storageBucket: 'rehla-c6641.firebasestorage.app',
+  messagingSenderId: '543837491408',
+  appId: '1:543837491408:web:aaeae4d71df17d96594ed5'
+};
+
+let app = null, auth = null, db = null;
+let current = null;
+const subs = [];
+
+export const ready = () => !!auth;
+export const user = () => current;
+export const onUser = cb => { subs.push(cb); if (auth) cb(current); };
+
+export function init(){
+  if (app) return;
+  app = initializeApp(CFG);
+  auth = getAuth(app);
+  db = getFirestore(app);
+  onAuthStateChanged(auth, u => { current = u; for (const f of subs) { try { f(u); } catch (e) {} } });
+}
+
+export async function signInGoogle(){
+  init();
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  const r = await signInWithPopup(auth, provider);
+  return r.user;
+}
+export async function signInEmail(email, pass){ init(); const r = await signInWithEmailAndPassword(auth, email, pass); return r.user; }
+export async function signUpEmail(email, pass){ init(); const r = await createUserWithEmailAndPassword(auth, email, pass); return r.user; }
+export async function resetPassword(email){ init(); await sendPasswordResetEmail(auth, email); }
+export async function signOutNow(){ if (auth) await signOut(auth); }
+
+/* one record per account: users/<uid> = { progress: {...}, updated } */
+export async function pull(uid){
+  init();
+  const snap = await getDoc(doc(db, 'users', uid));
+  return snap.exists() ? (snap.data().progress || null) : null;
+}
+export async function push(uid, progress){
+  init();
+  await setDoc(doc(db, 'users', uid), { progress, updated: serverTimestamp() }, { merge: true });
+}
