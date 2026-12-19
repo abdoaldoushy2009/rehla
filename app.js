@@ -1159,7 +1159,7 @@ function openSheet(kind){
   if (kind === 'account')   sheetTitle.textContent = 'Account';
   if (kind === 'listen')    sheetTitle.textContent = 'Listen';
   sheet.dataset.kind = kind;
-  sheetContent.innerHTML = kind === 'countries' ? listHTML()
+  const body = kind === 'countries' ? listHTML()
     : kind === 'passport' ? passportHTML()
     : kind === 'progress' ? progressHTML()
     : kind === 'journey' ? journeyHTML()
@@ -1169,6 +1169,11 @@ function openSheet(kind){
     : kind === 'account' ? accountHTML()
     : kind === 'listen' ? listenHTML()
     : menuHTML();
+  /* every section is a page: a large title that scrolls away, and the bar
+     title that takes its place once the page is scrolled */
+  sheetContent.innerHTML = `<h1 class="ltitle">${sheetTitle.textContent}</h1>` + body;
+  sheet.classList.remove('scrolled');
+  sheetContent.onscroll = () => sheet.classList.toggle('scrolled', sheetContent.scrollTop > 26);
   sheet.classList.add('open');
   sheetContent.scrollTop = 0;
   if (kind === 'profile') wireProfilePhoto();
