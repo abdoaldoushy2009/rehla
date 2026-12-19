@@ -228,8 +228,9 @@ function drawEarth(){
   const buckets = {locked:[], avail:[], landed:[], sel:[]};
   for (const c of C) buckets[stateOf(c)].push(c);
   for (const st of ['locked','avail','landed','sel']) for (const c of buckets[st]) draw(c, st);
+  const cap = 34;
   tctx.fillStyle = '#03070e';
-  tctx.fillRect(0, 0, W, 7); tctx.fillRect(0, H - 7, W, 7);
+  tctx.fillRect(0, 0, W, cap); tctx.fillRect(0, H - cap, W, cap);
   tex.needsUpdate = true;
 }
 
@@ -251,7 +252,7 @@ function addRing(){
     pts.push(V(p.lat, p.lon, R * 1.002));
   }
   const g = new THREE.BufferGeometry().setFromPoints(pts);
-  overlays.add(new THREE.Line(g, lineMat(0x9fe9ff, 0.16)));
+  overlays.add(new THREE.Line(g, lineMat(0x9fe9ff, 0.12)));
 }
 function arcPoints(a, b, lift = 0.22, n = 72){
   const A = a.clone().normalize(), B = b.clone().normalize(), out = [];
