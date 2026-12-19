@@ -22,11 +22,16 @@ const CFG = {
 
 let app = null, auth = null, db = null, storage = null;
 let current = null;
+let answered = false;
 const subs = [];
+const readySubs = [];
 
 export const ready = () => !!auth;
 export const user = () => current;
 export const onUser = cb => { subs.push(cb); if (auth) cb(current); };
+/* fires once, when the auth layer has actually answered: a real user, or a real
+   "nobody is signed in". Before that, null only means "not restored yet". */
+export const onReady = cb => { readySubs.push(cb); if (answered) cb(current); };
 
 export function init(){
   if (app) return;
@@ -34,7 +39,14 @@ export function init(){
   auth = getAuth(app);
   db = getFirestore(app);
   storage = getStorage(app);
-  onAuthStateChanged(auth, u => { current = u; for (const f of subs) { try { f(u); } catch (e) {} } });
+  onAuthStateChanged(auth, u => {
+    current = u;
+    for (const f of subs) { try { f(u); } catch (e) {} }
+    if (!answered){
+      answered = true;
+      for (const f of readySubs) { try { f(u); } catch (e) {} }
+    }
+  });
 }
 
 export async function signInGoogle(){
