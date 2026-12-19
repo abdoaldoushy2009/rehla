@@ -209,6 +209,9 @@
   html .hud .iconbtn{background:transparent!important;box-shadow:none!important;border:0!important;
     -webkit-backdrop-filter:none!important;backdrop-filter:none!important}
   html .hud .iconbtn:hover{background:var(--nav-hover)}
+  /* one family: the hamburger is a pill inside the capsule, same height and radius as a nav link */
+  .hud #btnMenu{width:34px;height:34px;border-radius:999px;padding:0;font-size:15px;line-height:1}
+  .hud .nlink{height:34px;display:inline-flex;align-items:center}
   html .hud .chip{background:transparent;box-shadow:none;padding:4px 6px}
 
   #stage{position:fixed;inset:0}
@@ -309,6 +312,10 @@
     border-radius:0;display:flex;flex-direction:column;max-width:none;margin:0;
     animation:up .34s cubic-bezier(.32,.72,0,1);box-shadow:none}
   @keyframes up{from{transform:translateY(100%)}to{transform:none}}
+  /* the menu is the capsule growing, not a panel from elsewhere */
+  .sheet[data-kind="menu"] .body{transform-origin:calc(100% - 26px) 24px;
+    animation:hudgrow .30s cubic-bezier(.32,.72,0,1)}
+  @keyframes hudgrow{from{transform:scale(.58);opacity:0}to{transform:none;opacity:1}}
   .sheet header.bar{background:transparent;border-radius:0;box-shadow:none;
     position:relative;display:flex;align-items:center;justify-content:center;
     height:52px;padding:env(safe-area-inset-top) 12px 0;flex:none;
@@ -600,9 +607,6 @@
     .vignette{background:radial-gradient(60% 70% at 32% 45%, transparent 40%, rgba(0,0,0,.55) 100%)}
     .hud{top:calc(14px + env(safe-area-inset-top));width:auto;padding:6px 8px 6px 14px;gap:2px}
     .navdesk{display:flex}
-    .hud .chips{display:none}
-    #btnMenu{display:none}
-    .brand b{display:none}
     .brand .bmark{width:20px;height:20px}
     .panel{left:auto;right:28px;bottom:auto;top:50%;transform:translateY(-50%);width:392px;padding:0}
     .card{max-width:none;padding:22px 22px 18px;border-radius:22px}
@@ -644,7 +648,6 @@
   html .card.calm .strip b{font-size:19px}
   html .card.calm .strip span{font-size:10.5px}
   html .card.calm .btn.block{padding:14px}
-  html .card.calm .stripnote{display:none}
   @media (max-height:700px){
     html .card.calm{margin-bottom:6px}
     html .card.calm .btn.block{padding:12px}
@@ -834,6 +837,6 @@
 <div class="toast" id="toast"></div>
 
 <script src="world.js?v=6"></script>
-<script type="module" src="app.js?v=108"></script>
+<script type="module" src="app.js?v=109"></script>
 </body>
 </html>
