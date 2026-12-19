@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="theme-color" content="#04070f">
+<meta name="description" content="رحلة: كل ساعة مذاكرة بتوديك أبعد.">
+<title>رحلة — مذاكرة على الطيران</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='42' fill='%23071a2b' stroke='%2335e0ff' stroke-width='4'/%3E%3Cpath d='M18 62 Q50 18 82 46' stroke='%23ffb547' stroke-width='6' fill='none'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#04070f; --bg2:#071426;
+    --txt:#e9f5ff; --dim:#8aa3bb; --dim2:#5d7a94;
+    --cyan:#35e0ff; --cyan-dim:#1d7f96; --amber:#ffb547; --green:#54e08a; --red:#ff6b6b;
+    --line:rgba(255,255,255,.09);
+    --panel:rgba(9,18,31,.82);
+    --radius:24px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--txt);
+    font-family:'IBM Plex Sans Arabic',system-ui,-apple-system,'Segoe UI',sans-serif;
+    overscroll-behavior:none;-webkit-font-smoothing:antialiased}
+  body{background:
+      radial-gradient(120% 80% at 50% 0%, #0b2038 0%, #050b16 45%, #03060d 100%);}
+  #globe{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  .vignette{position:fixed;inset:0;pointer-events:none;
+    background:radial-gradient(75% 60% at 50% 42%, transparent 40%, rgba(2,5,12,.55) 100%)}
+
+  /* ---------- header ---------- */
+  .hud{position:fixed;top:0;right:0;left:0;z-index:20;display:flex;align-items:center;gap:10px;
+    padding:calc(10px + env(safe-area-inset-top)) 14px 10px}
+  .brand{display:flex;align-items:baseline;gap:8px}
+  .brand b{font-size:21px;font-weight:700;letter-spacing:.2px}
+  .brand span{font-size:11px;color:var(--dim);font-weight:500}
+  .hud .grow{flex:1}
+  .chips{display:flex;gap:6px}
+  .chip{font-size:11px;color:var(--dim);background:rgba(255,255,255,.05);border:1px solid var(--line);
+    padding:5px 9px;border-radius:999px;white-space:nowrap}
+  .chip b{color:var(--txt);font-weight:600}
+  .iconbtn{width:36px;height:36px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);
+    color:var(--txt);display:grid;place-items:center;font-size:16px;cursor:pointer}
+  .iconbtn:active{transform:scale(.96)}
+
+  /* ---------- stage / globe ---------- */
+  #stage{position:fixed;inset:0}
+  #hint{position:fixed;left:0;right:0;top:calc(64px + env(safe-area-inset-top));text-align:center;
+    font-size:12px;color:var(--dim);pointer-events:none;transition:opacity .4s;z-index:5}
+
+  /* ---------- panel ---------- */
+  .panel{position:fixed;right:0;left:0;bottom:0;z-index:15;
+    padding:0 12px calc(12px + env(safe-area-inset-bottom));
+    transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+  .card{max-width:520px;margin:0 auto;background:var(--panel);border:1px solid var(--line);
+    border-radius:var(--radius);padding:16px;backdrop-filter:blur(18px) saturate(1.2);
+    -webkit-backdrop-filter:blur(18px) saturate(1.2);box-shadow:0 18px 50px rgba(0,0,0,.45)}
+  .state{font-size:12px;color:var(--dim);display:flex;align-items:center;gap:7px;justify-content:center}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+  .dot.amber{background:var(--amber);box-shadow:0 0 10px var(--amber)}
+  .dot.green{background:var(--green);box-shadow:0 0 10px var(--green)}
+  .timer{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:58px;line-height:1.05;
+    text-align:center;letter-spacing:-.02em;margin:6px 0 2px;
+    background:linear-gradient(180deg,#ffffff,#b9e9ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .timer.small{font-size:40px}
+  .sub{font-size:12px;color:var(--dim);text-align:center}
+  .row{display:flex;gap:8px;align-items:center}
+  .row.center{justify-content:center}
+  .grow{flex:1}
+  .btn{border:0;border-radius:16px;padding:14px 18px;font-family:inherit;font-size:15px;font-weight:600;
+    cursor:pointer;transition:transform .12s,filter .2s;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+  .btn:active{transform:scale(.985)}
+  .btn.primary{background:linear-gradient(180deg,#3ee6ff,#12b4dd);color:#031018;box-shadow:0 8px 24px rgba(53,224,255,.28)}
+  .btn.amber{background:linear-gradient(180deg,#ffc76b,#f39c1f);color:#1a1000;box-shadow:0 8px 24px rgba(255,181,71,.22)}
+  .btn.ghost{background:rgba(255,255,255,.06);color:var(--txt);border:1px solid var(--line)}
+  .btn.block{width:100%}
+  .btn.sm{padding:10px 14px;font-size:13px;border-radius:12px}
+  .btn:disabled{opacity:.45;filter:grayscale(.4)}
+
+  /* destination header inside panel */
+  .dest{display:flex;align-items:center;gap:12px;justify-content:center;margin-bottom:4px}
+  .flagbox{width:46px;height:32px;border-radius:6px;overflow:hidden;background:#0d1a28;flex:none;
+    box-shadow:0 0 0 1px rgba(255,255,255,.12), 0 6px 18px rgba(0,0,0,.35)}
+  .flagbox img{width:100%;height:100%;object-fit:cover;display:block}
+  .flagbox.lg{width:84px;height:56px;border-radius:9px}
+  .flagbox.emoji{display:grid;place-items:center;font-size:26px}
+  .dest .nm{font-size:19px;font-weight:700}
+  .dest .meta{font-size:11px;color:var(--dim)}
+  .bar{height:5px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin:12px 0 10px}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,#35e0ff,#8ef7ff);border-radius:99px;
+    transition:width .5s linear;box-shadow:0 0 12px rgba(53,224,255,.6)}
+
+  /* ---------- sheets ---------- */
+  .sheet{position:fixed;inset:0;z-index:40;display:none}
+  .sheet.open{display:block}
+  .sheet .backdrop{position:absolute;inset:0;background:rgba(2,5,12,.6);backdrop-filter:blur(3px)}
+  .sheet .body{position:absolute;right:0;left:0;bottom:0;top:max(8vh,58px);
+    background:linear-gradient(180deg,#0a1422,#060d18);border-radius:22px 22px 0 0;
+    border-top:1px solid var(--line);display:flex;flex-direction:column;max-width:560px;margin:0 auto;
+    animation:up .3s cubic-bezier(.2,.8,.2,1)}
+  @keyframes up{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}
+  .sheet header{display:flex;align-items:center;gap:10px;padding:16px 16px 10px}
+  .sheet header h2{margin:0;font-size:17px;font-weight:700}
+  .sheet .content{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 14px 30px}
+  .list{display:flex;flex-direction:column;gap:6px}
+  .item{display:flex;align-items:center;gap:10px;padding:10px;border-radius:14px;border:1px solid transparent;
+    background:rgba(255,255,255,.03);cursor:pointer}
+  .item:active{background:rgba(255,255,255,.07)}
+  .item.locked{opacity:.42}
+  .item.landed{background:rgba(255,181,71,.08);border-color:rgba(255,181,71,.18)}
+  .item .nm{font-size:14px;font-weight:600}
+  .item .meta{font-size:11px;color:var(--dim)}
+  .item .tag{font-size:10px;padding:3px 7px;border-radius:99px;background:rgba(255,255,255,.07);color:var(--dim)}
+  .item.landed .tag{background:rgba(255,181,71,.16);color:var(--amber)}
+  .item.avail .tag{background:rgba(53,224,255,.14);color:var(--cyan)}
+  .sec{font-size:11px;color:var(--dim);margin:16px 4px 8px;letter-spacing:.3px}
+
+  /* passport stamps */
+  .stamps{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .stamp{border:1px dashed rgba(255,181,71,.45);border-radius:14px;padding:12px;background:rgba(255,181,71,.05);
+    position:relative;overflow:hidden}
+  .stamp .nm{font-size:14px;font-weight:700;margin-top:8px}
+  .stamp .meta{font-size:10px;color:var(--dim);margin-top:2px}
+  .stamp .date{font-size:10px;color:var(--amber);margin-top:6px;font-family:'IBM Plex Mono',monospace}
+  .empty{text-align:center;color:var(--dim);font-size:13px;padding:50px 20px;line-height:1.7}
+
+  /* progress bars per continent */
+  .prog{margin-bottom:14px}
+  .prog .top{display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px}
+  .prog .top b{font-weight:600}
+  .prog .top span{color:var(--dim)}
+  .prog .track{height:7px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+  .prog .track i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#1d7f96,#35e0ff)}
+  .big{display:flex;align-items:baseline;gap:8px;justify-content:center;margin:6px 0 18px}
+  .big b{font-size:40px;font-weight:700;font-family:'IBM Plex Mono',monospace}
+  .big span{font-size:12px;color:var(--dim)}
+
+  /* ---------- modal (landing) ---------- */
+  .modal{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;padding:18px}
+  .modal.open{display:flex}
+  .modal .backdrop{position:absolute;inset:0;background:rgba(2,5,12,.78);backdrop-filter:blur(6px)}
+  .modal .box{position:relative;width:100%;max-width:440px;background:linear-gradient(180deg,#0d1a2b,#070f1b);
+    border:1px solid rgba(255,181,71,.28);border-radius:26px;padding:22px;box-shadow:0 30px 80px rgba(0,0,0,.6);
+    animation:pop .35s cubic-bezier(.2,.9,.2,1);max-height:86vh;overflow-y:auto}
+  @keyframes pop{from{transform:scale(.94);opacity:0}to{transform:none;opacity:1}}
+  .modal h3{margin:0;font-size:22px;font-weight:700}
+  .facts{margin:16px 0 6px;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+  .facts li{font-size:13px;line-height:1.55;color:#cfe6f7;background:rgba(255,255,255,.04);
+    border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .facts li::before{content:'•';color:var(--amber);margin-inline-end:8px}
+
+
+  .stats3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:4px 0 10px}
+  .stats3>div{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center}
+  .stats3 b{display:block;font-size:20px;font-family:'IBM Plex Mono',monospace;font-weight:600}
+  .stats3 span{font-size:10px;color:var(--dim)}
+  .chart{display:flex;align-items:flex-end;gap:5px;height:100px;padding:10px 6px 6px;background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:14px}
+  .chart .col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px}
+  .chart .bar-v{width:100%;background:linear-gradient(180deg,#35e0ff,#1d7f96);border-radius:5px;min-height:2px}
+  .chart .col span{font-size:8px;color:var(--dim);font-family:'IBM Plex Mono',monospace}
+  .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));
+    background:rgba(12,24,38,.95);border:1px solid var(--line);color:var(--txt);font-size:12.5px;
+    padding:10px 16px;border-radius:99px;z-index:80;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(-6px)}
+  .formula{font-size:10.5px;color:#5d7a94;text-align:center;margin-top:10px;line-height:1.6}
+  .notice{font-size:11px;color:#7d93a8;background:rgba(255,255,255,.04);border:1px solid var(--line);
+    border-radius:12px;padding:9px 11px;margin-top:10px;line-height:1.6}
+  @media (min-width:720px){
+    .timer{font-size:64px}
+    .card{max-width:560px}
+  }
+</style>
+</head>
+<body>
+<canvas id="globe"></canvas>
+<div class="vignette"></div>
+
+<div class="hud">
+  <div class="brand"><b>رحلة</b><span>كل ساعة مذاكرة بتوديك أبعد</span></div>
+  <div class="grow"></div>
+  <div class="chips" id="chips"></div>
+  <button class="iconbtn" id="btnMenu" title="القائمة">☰</button>
+</div>
+
+<div id="hint"></div>
+<div id="stage"></div>
+
+<section class="panel" id="panel"></section>
+
+<div class="sheet" id="sheet">
+  <div class="backdrop" data-close="1"></div>
+  <div class="body">
+    <header><h2 id="sheetTitle">كل البلدان</h2><div class="grow"></div>
+      <button class="iconbtn" data-close="1">✕</button></header>
+    <div class="content" id="sheetContent"></div>
+  </div>
+</div>
+
+<div class="modal" id="modal"><div class="backdrop" data-close="1"></div><div class="box" id="modalBox"></div></div>
+<div class="toast" id="toast"></div>
+
+<script src="world.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
