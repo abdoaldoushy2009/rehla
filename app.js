@@ -1245,42 +1245,45 @@ function listHTML(){
 }
 /* ============ passport: a booklet you turn ============ */
 const BOOK = { page: 0 };
+/* the name that goes on the data page: his full legal Latin form, given for
+   documents. The app's own UI keeps the short name. */
+const LEGAL_NAME = 'Abdalrahman Aldoushy Abdalkarim Ahmed';
 const STAMP_INK = ['#8d2f37','#1f4b6e','#2f5d3a','#6b4a1f','#452f5d','#7a3b1f'];
 
 /* Each emblem is drawn from that country's own symbols. Anything not drawn
    here falls back to a rosette struck in the country's own flag colours, so
    no two countries ever share a stamp by accident. */
 const EMBLEM = {
-  EGY:'<path d="M-17 13 L0 -13 L17 13 Z"/><path d="M-20 13 H20"/>',
-  SAU:'<path d="M0 15 V-1"/><path d="M0 -1 C-7 -9 -13 -8 -16 -2"/><path d="M0 -1 C7 -9 13 -8 16 -2"/><path d="M0 -5 C-4 -15 -10 -15 -12 -9"/><path d="M-14 15 H14"/>',
-  TUR:'<path d="M5 -12 A13 13 0 1 0 5 12 A10.5 10.5 0 1 1 5 -12" fill="currentColor" stroke="none"/><path d="M13 -4 l1.6 3.4 3.7 .4 -2.8 2.5 .8 3.6 -3.3 -1.9 -3.3 1.9 .8 -3.6 -2.8 -2.5 3.7 -.4 Z" fill="currentColor" stroke="none"/>',
-  MAR:'<path d="M0 -14 L4.1 -4.3 L14.5 -4.3 L6.1 2.2 L9.2 12.5 L0 6.3 L-9.2 12.5 L-6.1 2.2 L-14.5 -4.3 L-4.1 -4.3 Z"/>',
-  DZA:'<path d="M4 -12 A12 12 0 1 0 4 12 A9.6 9.6 0 1 1 4 -12" fill="currentColor" stroke="none"/><path d="M10 -3 l1.4 3 3.3 .4 -2.5 2.2 .7 3.2 -2.9 -1.7 -2.9 1.7 .7 -3.2 -2.5 -2.2 3.3 -.4 Z" fill="currentColor" stroke="none"/>',
-  TUN:'<path d="M3 -12 A12 12 0 1 0 3 12 A9.6 9.6 0 1 1 3 -12" fill="currentColor" stroke="none"/><path d="M9 -2 l1.2 2.6 2.8 .3 -2.1 1.9 .6 2.8 -2.5 -1.5 -2.5 1.5 .6 -2.8 -2.1 -1.9 2.8 -.3 Z" fill="currentColor" stroke="none"/>',
-  JOR:'<path d="M0 -14 L2.7 -5.6 L11.4 -4.3 L5 1.4 L6.7 10 L0 5.4 L-6.7 10 L-5 1.4 L-11.4 -4.3 L-2.7 -5.6 Z"/><circle cx="0" cy="0" r="3.4"/>',
-  ARE:'<path d="M-16 -3 L0 -12 L16 -3 L10 3 L0 -3 L-10 3 Z"/><path d="M-6 8 H6"/>',
-  QAT:'<path d="M-13 -11 H3 V11 H-13 Z"/><path d="M3 -11 l5 2.2 -5 2.2 5 2.2 -5 2.2 5 2.2 -5 2.2"/>',
-  LBN:'<path d="M0 -15 L9 1 H-9 Z"/><path d="M0 -5 L12 13 H-12 Z"/><path d="M0 13 V15"/>',
-  PSE:'<path d="M-13 14 C-6 5 1 -4 11 -13"/><ellipse cx="-6" cy="6" rx="5" ry="2.4" transform="rotate(-40 -6 6)"/><ellipse cx="2" cy="-2" rx="5" ry="2.4" transform="rotate(-40 2 -2)"/><ellipse cx="-1" cy="10" rx="5" ry="2.4" transform="rotate(20 -1 10)"/><ellipse cx="7" cy="2" rx="5" ry="2.4" transform="rotate(20 7 2)"/>',
-  GRC:'<path d="M-11 -11 H11"/><path d="M-8 -11 V11"/><path d="M0 -11 V11"/><path d="M8 -11 V11"/><path d="M-13 11 H13"/>',
-  ITA:'<path d="M0 -14 L3.9 -4.4 L14 -3.6 L6.2 2.9 L8.7 12.6 L0 6.9 L-8.7 12.6 L-6.2 2.9 L-14 -3.6 L-3.9 -4.4 Z"/><path d="M-16 6 C-10 14 10 14 16 6"/>',
-  FRA:'<path d="M0 -14 C7 -6 7 -1 0 3 C-7 -1 -7 -6 0 -14 Z"/><path d="M0 3 V13"/><path d="M-7 7 C-3 4 3 4 7 7"/>',
-  ESP:'<circle cx="0" cy="0" r="7"/><path d="M0 -15 V-10 M0 10 V15 M-15 0 H-10 M10 0 H15 M-11 -11 l3.5 3.5 M11 11 l-3.5 -3.5 M11 -11 l-3.5 3.5 M-11 11 l3.5 -3.5"/>',
-  GBR:'<path d="M-14 9 V-4 L-7 2 L0 -8 L7 2 L14 -4 V9 Z"/><path d="M-14 9 H14"/>',
-  DEU:'<path d="M0 -14 C9 -8 9 5 0 13 C-9 5 -9 -8 0 -14 Z"/><path d="M0 13 V16"/>',
-  JPN:'<circle cx="0" cy="0" r="4.4"/><circle cx="0" cy="-11" r="3.6"/><circle cx="10.5" cy="-3.4" r="3.6"/><circle cx="6.5" cy="9" r="3.6"/><circle cx="-6.5" cy="9" r="3.6"/><circle cx="-10.5" cy="-3.4" r="3.6"/>',
-  USA:'<path d="M0 -14 L3.3 -4.3 L13.6 -4.3 L5.2 2 L8.5 11.8 L0 5.5 L-8.5 11.8 L-5.2 2 L-13.6 -4.3 L-3.3 -4.3 Z" fill="currentColor" stroke="none"/>',
+  EGY:'<path d="M-16 12 L0 -13 L16 12 Z"/><path d="M-19 12 H19" stroke-width="2.4"/>',
+  SAU:'<path d="M0 4 V-6"/><path d="M0 -6 C-6 -12 -12 -10 -13 -4"/><path d="M0 -6 C-3 -14 -9 -14 -11 -10"/><path d="M0 -6 C0 -15 -5 -17 -8 -14"/><path d="M0 -6 C6 -12 12 -10 13 -4"/><path d="M0 -6 C3 -14 9 -14 11 -10"/><path d="M0 -6 C0 -15 5 -17 8 -14"/><path d="M-13 10 C-4 5 4 5 13 10" /><path d="M13 12 C4 7 -4 7 -13 12"/>',
+  TUR:'<path d="M12.25 -4.35 A13 13 0 1 1 12.25 4.35 A8.8 8.8 0 1 0 12.25 -4.35 Z" fill="currentColor" stroke="none"/><path d="M-2.6 -4.2 L-1 -0.9 L2.6 -0.5 L-0.1 1.9 L0.7 5.4 L-2.6 3.6 L-5.9 5.4 L-5.1 1.9 L-7.8 -0.5 L-4.2 -0.9 Z" fill="currentColor" stroke="none" transform="translate(6.2 0.4)"/>',
+  MAR:'<path d="M0 -14 L4.1 -4.3 L14.5 -4.3 L6.1 2.2 L9.2 12.5 L0 6.3 L-9.2 12.5 L-6.1 2.2 L-14.5 -4.3 L-4.1 -4.3 Z" stroke-width="2.2"/>',
+  DZA:'<path d="M12.25 -4.35 A13 13 0 1 1 12.25 4.35 A8.8 8.8 0 1 0 12.25 -4.35 Z" fill="currentColor" stroke="none"/><path d="M-2.6 -4.2 L-1 -0.9 L2.6 -0.5 L-0.1 1.9 L0.7 5.4 L-2.6 3.6 L-5.9 5.4 L-5.1 1.9 L-7.8 -0.5 L-4.2 -0.9 Z" fill="currentColor" stroke="none" transform="translate(6.0 0.2)"/>',
+  TUN:'<path d="M12.25 -4.35 A13 13 0 1 1 12.25 4.35 A8.8 8.8 0 1 0 12.25 -4.35 Z" fill="currentColor" stroke="none"/><path d="M-2.6 -4.2 L-1 -0.9 L2.6 -0.5 L-0.1 1.9 L0.7 5.4 L-2.6 3.6 L-5.9 5.4 L-5.1 1.9 L-7.8 -0.5 L-4.2 -0.9 Z" fill="currentColor" stroke="none" transform="translate(5.8 0.6)"/>',
+  JOR:'<path d="M0 -13.5 L2.7 -5.6 L10.6 -8.4 L6 -1.4 L13.2 3 L4.8 3.9 L5.9 12.2 L0 6.2 L-5.9 12.2 L-4.8 3.9 L-13.2 3 L-6 -1.4 L-10.6 -8.4 L-2.7 -5.6 Z" fill="currentColor" stroke="none"/>',
+  ARE:'<path d="M-14 -9 H14 V9 H-14 Z"/><path d="M-6 -9 V9"/>',
+  QAT:'<path d="M-12 -9 H2 V9 H-12 Z"/><path d="M2 -9 l5 2.6 -5 2.6 5 2.6 -5 2.6 5 2.6"/>',
+  LBN:'<path d="M0 -15 L7 -2 L3 -2 L9 7 H3 L5 12 H-5 L-3 7 H-9 L-3 -2 H-7 Z"/>',
+  PSE:'<path d="M-12 12 C-4 4 4 -4 12 -12"/><path d="M-6 6 C-9 2 -8 -2 -4 -3 C-2 1 -3 5 -6 6 Z" fill="currentColor" stroke="none"/><path d="M0 0 C3 -4 7 -4 9 -1 C6 3 2 3 0 0 Z" fill="currentColor" stroke="none"/><path d="M-3 10 C-7 8 -8 4 -5 2 C-2 4 -1 8 -3 10 Z" fill="currentColor" stroke="none"/><path d="M6 -4 C8 -8 12 -9 14 -6 C12 -2 8 -2 6 -4 Z" fill="currentColor" stroke="none"/>',
+  GRC:'<path d="M-14 -6 L0 -14 L14 -6 Z"/><path d="M-12 -4 H12"/><path d="M-9 -4 V9 M-3 -4 V9 M3 -4 V9 M9 -4 V9"/><path d="M-13 9 H13"/>',
+  ITA:'<path d="M-8 -14 H5 V-8.5 L8 -3.5 L9.5 1.5 L12 4.5 L13.5 9 L9.5 11.5 L6 8.5 L3 3.5 L0 0 L-2.5 -4.5 L-5.5 -8.5 L-7.5 -10.5 Z" fill="currentColor" stroke="none" opacity=".18"/><path d="M-8 -14 H5 V-8.5 L8 -3.5 L9.5 1.5 L12 4.5 L13.5 9 L9.5 11.5 L6 8.5 L3 3.5 L0 0 L-2.5 -4.5 L-5.5 -8.5 L-7.5 -10.5 Z" stroke-width="2.2"/>',
+  FRA:'<path d="M0 -14 C6 -7 6 -2 0 2 C-6 -2 -6 -7 0 -14 Z"/><path d="M0 2 V12"/><path d="M-8 5 C-4 1 4 1 8 5"/><path d="M-5 12 H5"/>',
+  ESP:'<path d="M0 11 A12 12 0 0 1 -12 -1 L0 -3 L12 -1 A12 12 0 0 1 0 11 Z" fill="currentColor" stroke="none" opacity=".22"/><path d="M0 11 L-12 -1 M0 11 L-6 -2.6 M0 11 L0 -3 M0 11 L6 -2.6 M0 11 L12 -1"/><path d="M-12 -1 A12 12 0 0 1 12 -1"/>',
+  GBR:'<path d="M-13 6 V-6 L-6 0 L0 -9 L6 0 L13 -6 V6 Z"/><path d="M-14 10 H14"/>',
+  DEU:'<path d="M0 -15 C5 -11 7 -6 5 -1 C8 2 7 7 3 9 C4 12 2 15 0 15 C-2 15 -4 12 -3 9 C-7 7 -8 2 -5 -1 C-7 -6 -5 -11 0 -15 Z"/><path d="M0 -13 V14"/>',
+  JPN:'<path d="M-1.8 -2.7 C-4.6 -8.1 -4.3 -14.1 -2.7 -14.7 L0 -10.8 L2.7 -14.7 C4.3 -14.1 4.7 -8.1 1.8 -2.7 Z M2 -2.5 C6.2 -6.9 12 -8.4 13.2 -7.2 L10.3 -3.3 L14.9 -2 C14.7 -0.3 9.1 1.9 3.1 0.9 Z M3 1.1 C8.5 3.8 11.7 8.8 10.9 10.3 L6.3 8.7 L6.5 13.5 C4.8 13.9 1 9.2 0.1 3.2 Z M-0.1 3.2 C-1 9.2 -4.8 13.9 -6.5 13.5 L-6.3 8.7 L-10.9 10.3 C-11.7 8.8 -8.5 3.8 -3 1.1 Z M-3.1 0.9 C-9.1 1.9 -14.7 -0.3 -14.9 -2 L-10.3 -3.3 L-13.2 -7.2 C-12 -8.4 -6.2 -6.9 -2 -2.5 Z" fill="currentColor" stroke="none"/><circle cx="0" cy="0" r="2.2" fill="currentColor" stroke="none"/>',
+  USA:'<path d="M0 -14 L3.3 -4.5 L13.3 -4.3 L5.3 1.7 L8.2 11.3 L0 5.6 L-8.2 11.3 L-5.3 1.7 L-13.3 -4.3 L-3.3 -4.5 Z" fill="currentColor" stroke="none"/>',
   CAN:'<path d="M0 -14 L3 -7 L8 -9 L7 -3 L14 -2 L9 3 L12 8 L4 7 L0 14 L-4 7 L-12 8 L-9 3 L-14 -2 L-7 -3 L-8 -9 L-3 -7 Z" fill="currentColor" stroke="none"/>',
-  NLD:'<path d="M-8 -13 V0 A8 8 0 0 0 8 0 V-13 L3 -6 L0 -13 L-3 -6 Z"/><path d="M0 8 V14"/>',
+  NLD:'<path d="M-9 -12 V0 A9 9 0 0 0 9 0 V-12 L3 -5 L0 -12 L-3 -5 Z"/><path d="M0 9 V15"/>',
   CHE:'<path d="M-3.5 -11 H3.5 V-3.5 H11 V3.5 H3.5 V11 H-3.5 V3.5 H-11 V-3.5 H-3.5 Z" fill="currentColor" stroke="none"/>',
-  IRL:'<circle cx="0" cy="-6" r="5.2"/><circle cx="6.5" cy="3" r="5.2"/><circle cx="-6.5" cy="3" r="5.2"/><path d="M0 5 V15"/>',
-  BRA:'<path d="M0 -13 L14 0 L0 13 L-14 0 Z"/><circle cx="0" cy="0" r="5.2"/>',
-  PRT:'<path d="M0 -14 L3 0 L14 0 L5 6 L8 15 L0 9 L-8 15 L-5 6 L-14 0 L-3 0 Z"/>',
-  SWE:'<path d="M-12 -12 H12 V12 H-12 Z"/><path d="M-12 0 H12 M-2 -12 V12"/>',
-  RUS:'<path d="M0 -15 C7 -8 8 2 6 12 H-6 C-8 2 -7 -8 0 -15 Z"/><path d="M0 -15 V-19"/><path d="M-6 12 H6"/>',
-  KEN:'<path d="M0 -14 C7 -9 7 9 0 14 C-7 9 -7 -9 0 -14 Z"/><path d="M0 -14 V14"/>',
-  PAK:'<path d="M4 -12 A12 12 0 1 0 4 12 A9.6 9.6 0 1 1 4 -12" fill="currentColor" stroke="none"/><path d="M10 -5 l1.4 3 3.3 .4 -2.5 2.2 .7 3.2 -2.9 -1.7 -2.9 1.7 .7 -3.2 -2.5 -2.2 3.3 -.4 Z" fill="currentColor" stroke="none"/>',
-  ZAF:'<path d="M0 -14 C6 -14 8 -7 6 -2 C13 0 13 10 5 12 C2 15 -2 15 -5 12 C-13 10 -13 0 -6 -2 C-8 -7 -6 -14 0 -14 Z"/><circle cx="0" cy="0" r="3.4"/>'
+  IRL:'<path d="M0 2 C-9 2 -11 -6 -5 -8 C-9 -12 -2 -15 0 -9 C2 -15 9 -12 5 -8 C11 -6 9 2 0 2 Z" fill="currentColor" stroke="none"/><path d="M0 3 V15"/>',
+  BRA:'<path d="M0 -13 L14 0 L0 13 L-14 0 Z"/><circle cx="0" cy="0" r="5"/>',
+  PRT:'<circle cx="0" cy="0" r="12"/><path d="M-8 -9 C0 -3 0 3 -8 9"/><path d="M8 -9 C0 -3 0 3 8 9"/><path d="M-11 3 H11"/>',
+  SWE:'<path d="M-12 -11 H12 V11 H-12 Z"/><path d="M-12 0 H12"/><path d="M-3 -11 V11"/>',
+  RUS:'<path d="M0 -16 C4 -10 8 -5 8 1 C8 8 4 12 0 12 C-4 12 -8 8 -8 1 C-8 -5 -4 -10 0 -16 Z"/><path d="M0 12 V16"/><path d="M-4 16 H4"/>',
+  KEN:'<path d="M-13 -15 L13 -15" stroke-width="1.6" opacity=".5"/><path d="M-14 -16 L-9 15 M14 -16 L9 15" stroke-width="2.6"/><path d="M0 -12 C8 -7 8 6 0 14 C-8 6 -8 -7 0 -12 Z" fill="currentColor" stroke="none" opacity=".16"/><path d="M0 -12 C8 -7 8 6 0 14 C-8 6 -8 -7 0 -12 Z" stroke-width="2.4"/><path d="M0 -12 V14" stroke-width="2.4"/>',
+  PAK:'<path d="M12.25 -4.35 A13 13 0 1 1 12.25 4.35 A8.8 8.8 0 1 0 12.25 -4.35 Z" fill="currentColor" stroke="none"/><path d="M-2.6 -4.2 L-1 -0.9 L2.6 -0.5 L-0.1 1.9 L0.7 5.4 L-2.6 3.6 L-5.9 5.4 L-5.1 1.9 L-7.8 -0.5 L-4.2 -0.9 Z" fill="currentColor" stroke="none" transform="translate(6.4 -1.2)"/>',
+  ZAF:'<path d="M-1.2 -3.8 Q-0.8 -11.4 0.0 -13.0 Q0.8 -11.4 1.2 -3.8 Z M2.3 -3.3 Q8.4 -7.7 10.2 -8.1 Q9.4 -6.5 3.7 -1.5 Z M4.0 -0.3 Q11.2 1.8 12.7 2.9 Q10.9 3.3 3.5 2.0 Z M2.7 2.9 Q5.6 9.9 5.6 11.7 Q4.2 10.6 0.6 4.0 Z M-0.6 4.0 Q-4.2 10.6 -5.6 11.7 Q-5.6 9.9 -2.7 2.9 Z M-3.5 2.0 Q-10.9 3.3 -12.7 2.9 Q-11.2 1.8 -4.0 -0.3 Z M-3.7 -1.5 Q-9.4 -6.5 -10.2 -8.1 Q-8.4 -7.7 -2.3 -3.3 Z" fill="currentColor" stroke="none" opacity=".35"/><circle cx="0" cy="0" r="4.6" fill="currentColor" stroke="none"/>',
 };
 
 const hexOf = id => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
@@ -1309,7 +1312,7 @@ function stampSVG(c, l, i){
       <defs><path id="${pid}" d="M60 60 m-45 0 a45 45 0 1 1 90 0 a45 45 0 1 1 -90 0"/></defs>
       <g fill="none" stroke="${ink}" opacity=".92"><circle cx="60" cy="60" r="53" stroke-width="2.6"/><circle cx="60" cy="60" r="46" stroke-width="1.1"/></g>
       <text transform="rotate(-90 60 60)" fill="${ink}" font-size="8.8" font-weight="700" letter-spacing="1.5"><textPath href="#${pid}" startOffset="50%" text-anchor="middle">${name}</textPath></text>
-      <g transform="translate(60 57)" color="${ink}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${inner}</g>
+      <g transform="translate(60 57)" color="${ink}" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${inner}</g>
       <text x="60" y="87" fill="${ink}" font-size="8.2" font-weight="600" letter-spacing=".5" text-anchor="middle">${dateShort(l.at)}</text>
     </svg></div>`;
 }
@@ -1338,7 +1341,7 @@ function dataLeafHTML(){
     <div class="dp">
       <div class="dp-photo">${photo ? `<img src="${photo}" alt="">` : `<span class="dp-ini">${ini}</span>`}</div>
       <div>
-        <div class="dp-row"><span class="dp-k">NAME</span><span class="dp-v">${nm}</span></div>
+        <div class="dp-row"><span class="dp-k">NAME</span><span class="dp-v dp-name">${LEGAL_NAME}</span></div>
         <div class="dp-row"><span class="dp-k">PASSPORT NO.</span><span class="dp-v">${no}</span></div>
         <div class="dp-row"><span class="dp-k">ISSUED</span><span class="dp-v">${n ? dateShort(first) : '—'}</span></div>
         <div class="dp-row"><span class="dp-k">TYPE</span><span class="dp-v">P · REHLA</span></div>
@@ -1346,7 +1349,7 @@ function dataLeafHTML(){
     </div>
     <div class="dp-stats">
       <div class="dp-stat"><b>${n}</b><span>COUNTRIES</span></div>
-      <div class="dp-stat"><b>${fmtNum(Math.round(km))}</b><span>KM</span></div>
+      <div class="dp-stat"><b>${fmtNum(S.reach)}</b><span>KM REACH</span></div>
       <div class="dp-stat"><b>${hrs}</b><span>HOURS</span></div>
     </div>
     <div class="dp-note">This passport records study flights only. Every stamp is a country you reached and finished.</div>
