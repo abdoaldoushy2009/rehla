@@ -98,6 +98,7 @@ const prepare = () => {
       && !EXCLUDED.has(String(c.c2 || '').toUpperCase()));
   C.sort((a,b) => a.dist - b.dist);
   byId = new Map(C.map(c => [c.id, c]));
+  hereC = computeHere();
 };
 const inRing = (lon, lat, ring) => {
   let inside = false;
@@ -123,6 +124,32 @@ const countryAt = (lat, lon) => {
     if (contains(c, lat, lon)) return c;
   }
   return null;
+};
+
+/* where he is: an explicit "use my location" wins, then the country he landed in
+   last (a finished flight takes him there), then the country his home point sits in.
+   This country is kept out of the destination list, but it is still drawn, with its
+   own flag, so his own country is never a hole in the map. */
+const computeHere = () => {
+  const atHome = () => {
+    for (const raw of window.WORLD_COUNTRIES){
+      const bb = bbox(raw.g);
+      if (S.home.lon < bb.x0 - 1 || S.home.lon > bb.x1 + 1) continue;
+      if (S.home.lat < bb.y0 - 1 || S.home.lat > bb.y1 + 1) continue;
+      if (contains({g: raw.g}, S.home.lat, S.home.lon)) return Object.assign({}, raw, {bbox: bb});
+    }
+    return null;
+  };
+  if (S.home.label === 'your location') return atHome();
+  const ids = Object.keys(S.landed || {});
+  if (ids.length){
+    ids.sort((a, b) => ((S.landed[b] && S.landed[b].at) || 0) - ((S.landed[a] && S.landed[a].at) || 0));
+    for (const id of ids){
+      const raw = window.WORLD_COUNTRIES.find(c => c.id === id);
+      if (raw) return Object.assign({}, raw, {bbox: bbox(raw.g)});
+    }
+  }
+  return atHome();
 };
 
 /* ---------- tap picking: nearest shape wins, and a small country beats a big
@@ -224,6 +251,8 @@ world.add(overlays);
 
 /* ---------- texture ---------- */
 let sel = null, hover = null, hoverC = null;
+/* the country he is in right now: it always carries its flag, selected or not */
+let hereC = null;
 const stateOf = c => (hoverC && c.id === hoverC.id) ? 'hover'
                     : (sel && c.id === sel.id) ? 'sel' : S.landed[c.id] ? 'landed'
                     : (c.dist <= S.reach) ? 'avail' : 'locked';
@@ -312,7 +341,7 @@ function drawEarth(){
     tctx.beginPath(); tctx.moveTo(0, py(lat)); tctx.lineTo(W, py(lat)); tctx.stroke();
   }
 
-  const order = {locked:0, avail:1, landed:2, sel:3, hover:4};
+  const order = {locked:0, avail:1, landed:2, here:3, sel:4, hover:5};
   // paint the country's own flag inside its shape; false until the image is ready
   const flagFill = (c) => {
     const img = flagCache.get(c.id) || ensureFlag(c);
@@ -330,6 +359,16 @@ function drawEarth(){
     return true;
   };
   const draw = (c, st) => {
+    // the country he is in carries its flag all the time, selected or not
+    if (st === 'here'){
+      if (!flagFill(c)){
+        pathFor(c);
+        tctx.fillStyle = COL.landed.fill; tctx.fill('evenodd');
+      }
+      pathFor(c);
+      tctx.strokeStyle = COL.landed.line; tctx.lineWidth = 2.6; tctx.stroke();
+      return;
+    }
     if (st === 'landed'){
       pathFor(c);
       tctx.fillStyle = COL.landed.fill; tctx.fill('evenodd');
@@ -338,7 +377,7 @@ function drawEarth(){
     }
     // the selected country carries its flag too, under a light veil so it still
     // reads as selected and the flag stays legible against the white fill
-    if (st === 'sel' && flagFill(c)){
+    if (st === 'sel' && hereC && c.id === hereC.id && flagFill(c)){
       tctx.fillStyle = 'rgba(255,255,255,0.15)';
       tctx.fill('evenodd');
       tctx.shadowColor = COL.sel.line; tctx.shadowBlur = 22;
@@ -354,9 +393,17 @@ function drawEarth(){
     tctx.strokeStyle = COL[st].line; tctx.lineWidth = st === 'sel' ? 3 : st === 'hover' ? 2.6 : 1.6;
     tctx.stroke();
   };
-  const buckets = {locked:[], avail:[], landed:[], sel:[], hover:[]};
+  const buckets = {locked:[], avail:[], landed:[], here:[], sel:[], hover:[]};
   for (const c of C) buckets[stateOf(c)].push(c);
-  for (const st of ['locked','avail','landed','sel','hover']) for (const c of buckets[st]) draw(c, st);
+  if (hereC){
+    // the country he is in is drawn from its own raw entry, because it may be
+    // outside the destination list, and 'here' takes over from 'landed'
+    for (const st of ['locked','avail','landed']) buckets[st] = buckets[st].filter(c => c.id !== hereC.id);
+    const st = (hoverC && hereC.id === hoverC.id) ? 'hover' : (sel && sel.id === hereC.id) ? 'sel' : 'here';
+    if (st === 'here') buckets.here.push(hereC);
+    if (st === 'sel' && !buckets.sel.some(c => c.id === hereC.id)) buckets.sel.push(hereC);
+  }
+  for (const st of ['locked','avail','landed','here','sel','hover']) for (const c of buckets[st]) draw(c, st);
   const cap = 34;
   tctx.fillStyle = TK.cap;
   tctx.fillRect(0, 0, W, cap); tctx.fillRect(0, H - cap, W, cap);
@@ -567,11 +614,9 @@ function buildOverlays(){
   }
   addPin(S.home.lat, S.home.lon, 0x54e08a, 0.014);
   flightLine = null; flightGlow = null; flightEdge = null; routeMeshes = []; planeSprite = null;
+  if (hereC) addFlagBadge(hereC);   // his own country always shows its flag
   if (sel){
     addPin(sel.lat, sel.lon, 0x9df6ff, 0.012);
-    // a country too narrow to read as a flag-filled shape gets a small flag badge
-    // instead, so the current country always shows its flag clearly
-    if ((sel.bbox.x1 - sel.bbox.x0) / 360 * 2048 < 30) addFlagBadge(sel);
     updateFlightArc(S.active ? Math.min(1, elapsed() / S.active.target) : 0);
     buildPlanePath();
   }
@@ -962,6 +1007,7 @@ function land(){
     S.reach += STEP; S.flights++;
     if (S.daily && S.daily.id === c.id && S.daily.date === dayKey()){ S.streak++; S.daily.state = 'done'; }
     sel = c;
+    hereC = computeHere();
   }
   save(); releaseFreeze(); render();
   if (c){ notify('You landed in ' + c.en, fmtDur(c.mins) + ' studied. Reach is now ' + fmtNum(S.reach) + ' km.'); showArrival(c); }
