@@ -8,7 +8,8 @@ import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPasswor
          createUserWithEmailAndPassword, onAuthStateChanged, signOut,
          sendPasswordResetEmail, setPersistence,
          browserLocalPersistence } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
-import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
+import { getFirestore, doc, getDoc, setDoc, serverTimestamp,
+         collection, query, where, limit, getDocs, deleteDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import { getStorage, ref as storageRef, uploadString, getDownloadURL,
          deleteObject } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-storage.js';
 
@@ -110,4 +111,72 @@ export async function uploadPhoto(uid, dataUrl){
 export async function deletePhoto(uid){
   init();
   try{ await deleteObject(storageRef(storage, 'users/' + uid + '/avatar.jpg')); }catch(e){}
+}
+
+/* ============ people, requests, friendships ============
+   Progress stays in users/<uid>, which only the owner can read. What other people
+   are allowed to see lives in people/<uid>: a name, a photo and nothing else.
+   A friendship is one document per pair, readable only by the two of them. */
+
+const pairId = (a, b) => [a, b].sort().join('_');
+export const pair = pairId;
+
+/* keep the public card in step with the account */
+export async function publishPerson(uid, name, photo){
+  init();
+  const nm = (name || '').trim();
+  await setDoc(doc(db, 'people', uid), {
+    uid, name: nm, nameLower: nm.toLowerCase(), photo: photo || '', updated: serverTimestamp()
+  }, { merge: true });
+}
+
+export async function findPeople(term, meUid){
+  init();
+  const t = (term || '').trim().toLowerCase();
+  if (t.length < 2) return [];
+  const q = query(collection(db, 'people'),
+    where('nameLower', '>=', t), where('nameLower', '<', t + '\uf8ff'), limit(8));
+  const snap = await getDocs(q);
+  return snap.docs.map(d => d.data()).filter(p => p.uid !== meUid);
+}
+
+export async function sendRequest(fromUid, fromName, toUid){
+  init();
+  await setDoc(doc(db, 'requests', fromUid + '_' + toUid), {
+    from: fromUid, to: toUid, fromName: fromName || '', status: 'pending', at: serverTimestamp()
+  });
+}
+
+export async function myRequests(uid){
+  init();
+  const [incoming, outgoing] = await Promise.all([
+    getDocs(query(collection(db, 'requests'), where('to', '==', uid))),
+    getDocs(query(collection(db, 'requests'), where('from', '==', uid)))
+  ]);
+  const read = s => s.docs.map(d => Object.assign({ id: d.id }, d.data()));
+  return { incoming: read(incoming), outgoing: read(outgoing) };
+}
+
+export async function acceptRequest(req, meUid){
+  init();
+  await setDoc(doc(db, 'friendships', pairId(req.from, req.to)), {
+    members: [req.from, req.to], at: serverTimestamp()
+  });
+  await deleteDoc(doc(db, 'requests', req.id));
+}
+
+export async function declineRequest(req){ init(); await deleteDoc(doc(db, 'requests', req.id)); }
+
+export async function myFriends(uid){
+  init();
+  const snap = await getDocs(query(collection(db, 'friendships'), where('members', 'array-contains', uid)));
+  const out = [];
+  for (const d of snap.docs){
+    const other = (d.data().members || []).find(m => m !== uid);
+    if (!other) continue;
+    let card = null;
+    try { const p = await getDoc(doc(db, 'people', other)); card = p.exists() ? p.data() : null; } catch(e){}
+    out.push({ uid: other, name: (card && card.name) || 'Traveller', photo: (card && card.photo) || '' });
+  }
+  return out;
 }

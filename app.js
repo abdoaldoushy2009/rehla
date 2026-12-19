@@ -1210,6 +1210,9 @@ function openSheet(kind){
      title that takes its place once the page is scrolled */
   sheetContent.innerHTML = `<h1 class="ltitle">${sheetTitle.textContent}</h1>` + body;
   if (kind === 'account') setTimeout(wireAccount, 0);
+  if (kind === 'crew' && ACCOUNT.user && !SOCIAL.loaded && !SOCIAL.busy){
+    loadSocial().then(() => { if (sheet.dataset.kind === 'crew') openSheet('crew'); });
+  }
   sheet.classList.remove('scrolled');
   sheetContent.onscroll = () => sheet.classList.toggle('scrolled', sheetContent.scrollTop > 26);
   sheet.classList.add('open');
@@ -1693,29 +1696,89 @@ function crewStats(){
   }
   return rows;
 }
+async function loadSocial(force){
+  if (SOCIAL.busy) return;
+  if (SOCIAL.loaded && !force) return;
+  const u = ACCOUNT.user;
+  if (!u || !authMod){ SOCIAL.loaded = true; return; }
+  SOCIAL.busy = true; SOCIAL.err = '';
+  try{
+    const m = await loadAuth();
+    const [friends, reqs] = await Promise.all([ m.myFriends(u.uid), m.myRequests(u.uid) ]);
+    SOCIAL.friends = friends;
+    SOCIAL.incoming = (reqs.incoming || []).filter(r => r.status === 'pending');
+    SOCIAL.outgoing = (reqs.outgoing || []).filter(r => r.status === 'pending');
+  }catch(e){
+    /* permission-denied here means the database rules for friends have not been
+       published yet. Say that, rather than showing an empty list that looks real. */
+    const code = (e && (e.code || e.message)) || '';
+    SOCIAL.err = /permission|insufficient/i.test(String(code))
+      ? 'Friends are not switched on yet: the database rules for them have not been published.'
+      : 'Could not reach the database just now.';
+  }
+  SOCIAL.busy = false; SOCIAL.loaded = true;
+}
+
 function crewHTML(){
   const rows = crewStats().sort((a, b) => b.ms - a.ms);
   const st = streakInfo();
   const h = ms => ms >= 36000000 ? Math.round(ms / 3600000) : (ms / 3600000).toFixed(1);
   const together = rows.reduce((n, r) => n + r.ms, 0);
   const flights = S.flights || 0;
-  const list = rows.map(r => `<div class="crewrow">
-      <span class="crewdot" style="background:${r.m.color}"></span>
-      <div class="grow"><div class="nm">${r.m.name}${r.m.id === 'me' ? ' <em>· this phone</em>' : ''}</div>
-        <div class="meta">${r.flights} landing${r.flights === 1 ? '' : 's'} · ${h(r.ms)} h studied</div></div>
-      ${r.m.id === 'me' ? '' : `<button class="crewx" data-act="crewdel" data-id="${r.m.id}" aria-label="Remove ${r.m.name}">✕</button>`}
-    </div>`).join('');
-  return `<div class="notice">Names added here by hand, on this phone only. Flying together across different phones needs accounts and a server, which is not built.</div>
+  const signedIn = !!ACCOUNT.user;
+
+  const face = f => f.photo
+    ? `<img src="${f.photo}" alt="" referrerpolicy="no-referrer" style="width:34px;height:34px;border-radius:50%;object-fit:cover;display:block">`
+    : `<span style="width:34px;height:34px;border-radius:50%;background:var(--fill-1);display:grid;place-items:center;font-weight:600;color:var(--label-2)">${(f.name || '?').trim().charAt(0).toUpperCase()}</span>`;
+
+  const friendRows = SOCIAL.friends.map(f => `<div class="item">
+      <span class="flagbox" style="width:34px;height:34px;border-radius:50%;overflow:hidden">${face(f)}</span>
+      <div class="grow"><div class="nm">${f.name}</div>
+        <div class="meta">Friend</div></div></div>`).join('');
+
+  const reqRows = SOCIAL.incoming.map(r => `<div class="item">
+      <div class="grow"><div class="nm">${r.fromName || 'Someone'}</div>
+        <div class="meta">Wants to be friends</div></div>
+      <button class="btn primary sm" data-act="acceptreq" data-id="${r.id}" data-from="${r.from}" data-name="${(r.fromName || '').replace(/"/g, '')}">Accept</button>
+      <button class="btn ghost sm" data-act="declinereq" data-id="${r.id}">Decline</button></div>`).join('');
+
+  const outRows = SOCIAL.outgoing.map(r => `<div class="item"><div class="grow">
+      <div class="nm">Request sent</div><div class="meta">Waiting for them to accept</div></div></div>`).join('');
+
+  const resultRows = SOCIAL.results.map(p => `<div class="item">
+      <span class="flagbox" style="width:34px;height:34px;border-radius:50%;overflow:hidden">${face(p)}</span>
+      <div class="grow"><div class="nm">${p.name || 'Traveller'}</div><div class="meta">Tap Add to ask</div></div>
+      <button class="btn ghost sm" data-act="friendadd" data-uid="${p.uid}" data-name="${(p.name || '').replace(/"/g, '')}">Add</button></div>`).join('');
+
+  const social = !signedIn
+    ? `<div class="notice">Friends need an account. Sign in from Account and this is where your friends, their requests and your work groups live.</div>`
+    : `<div class="sec">Friends${SOCIAL.friends.length ? ' (' + SOCIAL.friends.length + ')' : ''}</div>
+       ${SOCIAL.err ? `<div class="notice warn">${SOCIAL.err}</div>`
+         : SOCIAL.friends.length ? `<div class="list">${friendRows}</div>`
+         : `<div class="empty inline">No friends yet. Search a name below and send a request.</div>`}
+       <div class="sec">Add a friend</div>
+       <div class="crewadd"><input id="friendName" type="text" maxlength="24" placeholder="Their name" autocomplete="off" value="${SOCIAL.term || ''}">
+         <button class="btn primary" data-act="friendfind">Search</button></div>
+       ${resultRows ? `<div class="list" style="margin-top:10px">${resultRows}</div>` : ''}
+       ${(SOCIAL.incoming.length || SOCIAL.outgoing.length) ? `<div class="sec">Requests</div><div class="list">${reqRows}${outRows}</div>` : ''}`;
+
+  return `<div class="notice">Names added here by hand, on this phone only. Friends below are different: they are on your account, so they follow you to another device.</div>
+    ${social}
     <div class="crewcols">
       <div class="colA">
         <div class="sec">Flying on this phone</div>
-        ${list}
+        ${rows.map(r => `<div class="crewrow">
+          <span class="crewdot" style="background:${r.m.color}"></span>
+          <div class="grow"><div class="nm">${r.m.name}${r.m.id === 'me' ? ' <em>· this phone</em>' : ''}</div>
+            <div class="meta">${r.flights} landing${r.flights === 1 ? '' : 's'} · ${h(r.ms)} h studied</div></div>
+          ${r.m.id === 'me' ? '' : `<button class="crewx" data-act="crewdel" data-id="${r.m.id}" aria-label="Remove ${r.m.name}">✕</button>`}
+        </div>`).join('')}
       </div>
       <div class="colB">
         <div class="sec">Add someone</div>
         <div class="crewadd"><input id="crewName" type="text" maxlength="16" placeholder="Their name" autocomplete="off">
           <button class="btn primary" data-act="crewadd">Add</button></div>
-        <div class="formula" style="margin-top:10px">Pick who is flying on the country card before you start a flight. Everyone here shares this globe and this passport.</div>
+        <div class="formula" style="margin-top:10px">Someone who studies on this phone with you. Pick who is flying on the country card before you start a flight.</div>
       </div>
     </div>
     <div class="sec">Together</div>
@@ -1874,48 +1937,52 @@ function navHTML(){
       <div class="meta">${meta}</div></div>${tag ? `<span class="tag">${tag}</span>` : ''}</div>`).join('') + `</div>`;
 }
 
-/* ============ listen: two playlists, nothing else ============ */
-/* Fixed pair of playlists, both from Abdo's own Spotify account. No search, no
-   browse, no radio, no link out to Spotify, and nothing loads until he turns it
-   on. Swap the two ids in when the playlist links arrive. */
-const LISTEN = [
-  { key:'quran',   id:'', title:'Quran',    sub:'Recitation' },
-  { key:'nasheed', id:'', title:'Nasheeds', sub:'Voice only' }
-];
-const LISTEN_NOTE = 'التطبيق بيشغّل قرآن وأناشيد فقط، لأن الموسيقى حرام.';
-/* a YouTube playlist id: PL…, UU…, OL… — the sheet embeds a playlist, never a single video */
-const playlistReady = p => /^(PL|UU|OL|FL)[A-Za-z0-9_-]{10,}$/.test(p.id || '');
+/* ============ listen: any YouTube link ============ */
+/* He changed this: songs are fine. Paste any YouTube link and it plays here.
+   Saved links live with the rest of the progress, so they follow the account. */
+const ytId = (url) => {
+  const u = String(url || '').trim();
+  if (!u) return null;
+  let m = u.match(/(?:youtube\.com|youtu\.be|youtube-nocookie\.com)\/(?:watch\?[^#]*v=|embed\/|shorts\/|live\/|v\/)?([A-Za-z0-9_-]{11})/);
+  if (m) return { kind:'video', id:m[1] };
+  m = u.match(/[?&]list=([A-Za-z0-9_-]{10,})/);
+  if (m) return { kind:'playlist', id:m[1] };
+  m = u.match(/^([A-Za-z0-9_-]{11})$/);
+  if (m) return { kind:'video', id:m[1] };
+  return null;
+};
+const listenLinks = () => (S.listenLinks || []).filter(x => x && x.id);
+const listenSrc = x => x.kind === 'playlist'
+  ? `https://www.youtube-nocookie.com/embed/videoseries?list=${x.id}&rel=0&modestbranding=1`
+  : `https://www.youtube-nocookie.com/embed/${x.id}?rel=0&modestbranding=1`;
 
 function listenHTML(){
-  const note = `<div style="direction:rtl;text-align:right;font-size:17px;line-height:2;
-    font-weight:700;color:var(--label);background:var(--surface);border-radius:var(--radius-group);
-    padding:14px 16px;margin:6px 0 0">${LISTEN_NOTE}</div>`;
-  if (!S.listen) return note +
-    `<div class="sec">Off</div>
+  if (!S.listen) return `<div class="sec">Off</div>
      <div class="sub" style="margin:0 4px 14px">Nothing loads until you turn it on.</div>
      <button class="btn primary block" data-act="listenon">Turn on</button>
-     <div class="formula">Two playlists, nothing else. No search, no browse, no radio.</div>`;
-  const card = p => {
-    const body = playlistReady(p)
-      ? `<iframe src="https://www.youtube-nocookie.com/embed/videoseries?list=${p.id}&rel=0&modestbranding=1"
-           width="100%" height="215" frameborder="0" loading="lazy"
-           title="${p.title}"
-           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-           referrerpolicy="strict-origin-when-cross-origin"
-           style="border:0;border-radius:12px;display:block;background:#000"></iframe>`
-      : `<div class="list" style="background:var(--fill-1)"><div class="item" style="background:none">
-           <div class="grow"><div class="nm">Not set up yet</div>
-           <div class="meta">The playlist link has not been added, so nothing plays here.</div></div></div></div>`;
-    return `<div style="padding:14px">
-      <div class="nm" style="font-size:16px;font-weight:700;letter-spacing:-.01em">${p.title}</div>
-      <div style="font-size:13px;color:var(--label-2);margin:1px 0 10px">${p.sub}</div>${body}</div>`;
-  };
-  return note +
-    `<div class="sec">Playlists</div>
-     <div class="list" style="display:block">${LISTEN.map(card).join('<div style="height:.5px;background:var(--sep);margin:0 14px"></div>')}</div>
-     <div class="row" style="margin-top:14px"><button class="btn ghost block" data-act="listenoff">Turn off</button></div>`;
-}
+     <div class="formula">Any YouTube link you add plays here while you fly.</div>`;
 
+  const links = listenLinks();
+  const card = (x, i) => `<div style="padding:14px">
+      <div class="row" style="gap:8px;align-items:center;margin-bottom:10px">
+        <div class="grow"><div class="nm" style="font-size:15px;font-weight:700">${x.title || (x.kind === 'playlist' ? 'YouTube playlist' : 'YouTube video')}</div></div>
+        <button class="sharelink" data-act="listenrm" data-id="${x.id}" aria-label="Remove">✕</button>
+      </div>
+      <iframe src="${listenSrc(x)}" width="100%" height="215" frameborder="0" loading="lazy"
+        title="${x.title || 'YouTube'}"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+        referrerpolicy="strict-origin-when-cross-origin"
+        style="border:0;border-radius:12px;display:block;background:#000"></iframe></div>`;
+
+  return `<div class="sec">Add a link</div>
+    <div class="crewadd"><input id="ytUrl" type="url" inputmode="url" placeholder="Paste a YouTube link" autocomplete="off">
+      <button class="btn primary" data-act="listenadd">Add</button></div>
+    <div class="sub" style="margin:8px 4px 0">A video or a whole playlist. It plays here while you study.</div>
+    ${links.length
+      ? `<div class="sec">Playing</div><div class="list" style="display:block">${links.map(card).join('<div style="height:.5px;background:var(--sep);margin:0 14px"></div>')}</div>`
+      : `<div class="empty inline" style="margin-top:14px">Nothing added yet. Paste a link above and it shows up here.</div>`}
+    <div class="row" style="margin-top:14px"><button class="btn ghost block" data-act="listenoff">Turn off</button></div>`;
+}
 
 /* ============ first open: the gate ============ */
 /* No account, no entry. Everything behind this stays hidden and unusable until
@@ -2064,8 +2131,11 @@ setTimeout(() => { if (!ACCOUNT.user){ gateBusy(false); gateNote(''); } }, 6000)
 
 /* ============ account: real sign-in, guest still works ============ */
 let ACCOUNT = {user: null, note: '', sync: 'none'};   // sync: none | ok | fail
+/* friends live in Firestore, not on this phone: people/<uid> is the public card,
+   requests/<from>_<to> a pending ask, friendships/<a>_<b> the accepted pair */
+let SOCIAL = { loaded: false, busy: false, err: '', friends: [], incoming: [], outgoing: [], results: [], term: '' };
 let authMod = null;
-const loadAuth = async () => { if (!authMod) authMod = await import('./auth.js?v=3'); return authMod; };
+const loadAuth = async () => { if (!authMod) authMod = await import('./auth.js?v=4'); return authMod; };
 
 function mergeProgress(local, remote){
   if (!remote) return local || {};
@@ -2129,6 +2199,8 @@ async function adoptAccount(u){
       save();
       await m.push(u.uid, S);
       ACCOUNT.sync = 'ok';            // the write went through, not just the sign-in
+      /* the public card other people can find: a name and a photo, never progress */
+      try{ await m.publishPerson(u.uid, S.profile.name || u.displayName || '', S.profile.photo || ''); }catch(e){}
       prepare();
       render();
     }catch(e){
@@ -2600,6 +2672,75 @@ document.addEventListener('click', e => {
     if (a === 'account'){ openSheet('account'); return; }
     if (a === 'go'){ openSheet(actEl.dataset.to); return; }
     if (a === 'countryinfo'){ if (sel) openSheet('country'); return; }
+    if (a === 'listenadd'){
+      const box = $('ytUrl');
+      const parsed = ytId(box ? box.value : '');
+      if (!parsed){ toast('That is not a YouTube link'); return; }
+      const list = S.listenLinks || [];
+      if (list.some(x => x.id === parsed.id)){ toast('Already added'); return; }
+      S.listenLinks = list.concat([{ kind: parsed.kind, id: parsed.id, title: '', at: Date.now() }]);
+      save(); openSheet('listen');
+      return;
+    }
+    if (a === 'listenrm'){
+      const id = actEl.dataset.id;
+      S.listenLinks = (S.listenLinks || []).filter(x => x.id !== id);
+      save(); openSheet('listen');
+      return;
+    }
+    if (a === 'friendfind'){
+      const box = $('friendName');
+      SOCIAL.term = box ? box.value : '';
+      SOCIAL.results = []; SOCIAL.err = '';
+      (async () => {
+        try{
+          const m = await loadAuth(); const u = ACCOUNT.user; if (!u) return;
+          SOCIAL.results = await m.findPeople(SOCIAL.term, u.uid);
+          if (!SOCIAL.results.length) toast('Nobody found with that name');
+        }catch(e){
+          SOCIAL.err = /permission|insufficient/i.test(String(e && (e.code || e.message)))
+            ? 'Search is not switched on yet: the database rules for people have not been published.'
+            : 'Search failed just now.';
+        }
+        openSheet('crew');
+      })();
+      return;
+    }
+    if (a === 'friendadd'){
+      (async () => {
+        try{
+          const m = await loadAuth(); const u = ACCOUNT.user; if (!u) return;
+          await m.sendRequest(u.uid, S.profile.name || u.displayName || '', actEl.dataset.uid);
+          toast('Request sent');
+          SOCIAL.loaded = false; SOCIAL.results = []; await loadSocial(true);
+        }catch(e){ toast('Could not send that request'); }
+        openSheet('crew');
+      })();
+      return;
+    }
+    if (a === 'acceptreq'){
+      (async () => {
+        try{
+          const m = await loadAuth(); const u = ACCOUNT.user; if (!u) return;
+          await m.acceptRequest({ id: actEl.dataset.id, from: actEl.dataset.from, to: u.uid }, u.uid);
+          toast('You are friends now');
+          SOCIAL.loaded = false; await loadSocial(true);
+        }catch(e){ toast('Could not accept that request'); }
+        openSheet('crew');
+      })();
+      return;
+    }
+    if (a === 'declinereq'){
+      (async () => {
+        try{
+          const m = await loadAuth();
+          await m.declineRequest({ id: actEl.dataset.id });
+          SOCIAL.loaded = false; await loadSocial(true);
+        }catch(e){ toast('Could not decline that request'); }
+        openSheet('crew');
+      })();
+      return;
+    }
     if (a === 'google' || a === 'emailsignin' || a === 'emailsignup' || a === 'signout'){
       accountAction(a); return;
     }
