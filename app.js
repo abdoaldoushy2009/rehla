@@ -1349,52 +1349,67 @@ function stampSVG(c, l, i){
   const name = String(c.en || '').toUpperCase();
   const cap = capitalOf(c);
   const date = dateStamp(l.at);
+  const num = (() => { const d = new Date(l.at);
+    return `${String(d.getDate()).padStart(2,'0')}.${String(d.getMonth()+1).padStart(2,'0')}.${d.getFullYear()}`; })();
   const crest = EMBLEM[c.id] || rosette(c);
   const tilt = (hexOf(c.id) % 9) - 4;
+  /* one width rule for every template: monospace advance is .6em, plus tracking */
+  const fit = (txt, maxW, base, track) => {
+    const w = txt.length * (base * 0.6 + track);
+    if (w <= maxW) return {fs:base, ls:track};
+    const k = maxW / w;
+    return {fs:+(base*k).toFixed(2), ls:+(track*k).toFixed(2)};
+  };
   const box = (x,y,w,h,sw,o) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="none" stroke="${ink}" stroke-width="${sw}" opacity="${o||1}"/>`;
   const cr = (x,y,sc) => `<g transform="translate(${x} ${y}) scale(${sc})" fill="none" stroke="${ink}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity=".85">${crest}</g>`;
-  const ENTRY = (x,y) => `<text x="${x}" y="${y}" font-size="5.6" letter-spacing="1.5" fill="${ink}" text-anchor="middle" opacity=".8">ENTRY</text>`;
+  const ENTRY = (x,y) => `<text x="${x}" y="${y}" font-size="5.6" letter-spacing="1.4" fill="${ink}" text-anchor="middle" opacity=".8">ENTRY</text>`;
   let art = '';
   if (st.s === 'rect'){
+    const h = fit(st.hdr || name, 86, 6.8, .8);
+    const c2 = fit(cap || 'ENTRY', 84, 11, .5);
     art = box(9,25,102,72,2.4) + box(13,29,94,64,.9,.85)
-        + `<text x="60" y="41" font-size="6.6" font-weight="700" letter-spacing=".7" fill="${ink}" text-anchor="middle">${(st.hdr || name).slice(0,24)}</text>`
-        + (st.ar ? `<text x="60" y="50" font-size="6.2" fill="${ink}" text-anchor="middle" opacity=".85">${st.ar}</text>` : '')
-        + `<text x="60" y="${st.ar ? 62 : 58}" font-size="11" font-weight="700" letter-spacing=".5" fill="${ink}" text-anchor="middle">${cap.slice(0,13) || 'ENTRY'}</text>`
-        + `<text x="60" y="76" font-size="9.8" font-weight="700" letter-spacing=".6" fill="${ink}" text-anchor="middle">${date}</text>`
-        + ENTRY(60,88) + cr(34,83,.26);
+        + `<text x="60" y="41" font-size="${h.fs}" font-weight="700" letter-spacing="${h.ls}" fill="${ink}" text-anchor="middle">${(st.hdr || name)}</text>`
+        + (st.ar ? `<text x="60" y="50" font-size="6" fill="${ink}" text-anchor="middle" opacity=".85">${st.ar}</text>` : '')
+        + (cap ? `<text x="60" y="${st.ar ? 62 : 58}" font-size="${c2.fs}" font-weight="700" letter-spacing="${c2.ls}" fill="${ink}" text-anchor="middle">${cap}</text>` : '')
+        + `<text x="60" y="${cap ? 76 : (st.ar ? 66 : 62)}" font-size="9.4" font-weight="700" letter-spacing=".5" fill="${ink}" text-anchor="middle">${date}</text>`
+        + ENTRY(60,88) + cr(97,84,.32);
   } else if (st.s === 'schengen'){
+    const n = fit(name, 78, 7.6, 1.2);
     art = `<ellipse cx="60" cy="62" rx="50" ry="35" fill="none" stroke="${ink}" stroke-width="2.2"/>`
         + `<ellipse cx="60" cy="62" rx="45" ry="30" fill="none" stroke="${ink}" stroke-width=".8" opacity=".55"/>`
-        + `<text x="60" y="41" font-size="7.8" font-weight="700" letter-spacing="1.5" fill="${ink}" text-anchor="middle">${name.slice(0,12)}</text>`
-        + Array.from({length:8},(_,k)=>{const a2=k*Math.PI/4, x=26+Math.cos(a2)*5.6, y=56+Math.sin(a2)*5.6; return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.15" fill="${ink}" opacity=".9"/>`;}).join('')
-        + `<text x="36" y="57" font-size="5.6" font-weight="700" letter-spacing=".4" fill="${ink}" text-anchor="middle">ENTRY</text>`
-        + `<path d="M35 66 H42 M39 63 l3 3 -3 3" fill="none" stroke="${ink}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>`
-        + box(57,50,47,17,1,.9)
-        + `<text x="80.5" y="61.5" font-size="6.4" font-weight="700" fill="${ink}" text-anchor="middle">${date}</text>`
+        + `<text x="60" y="41" font-size="${n.fs}" font-weight="700" letter-spacing="${n.ls}" fill="${ink}" text-anchor="middle">${name}</text>`
+        + Array.from({length:8},(_,k)=>{const a2=k*Math.PI/4, x=28+Math.cos(a2)*5.4, y=55+Math.sin(a2)*5.4; return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.1" fill="${ink}" opacity=".9"/>`;}).join('')
+        + `<text x="45" y="57" font-size="5.4" font-weight="700" letter-spacing=".7" fill="${ink}" text-anchor="middle">ENTRY</text>`
+        + `<path d="M39 66 H46 M43 63 l3 3 -3 3" fill="none" stroke="${ink}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>`
+        + box(58,49,44,17,1,.9)
+        + `<text x="80" y="61" font-size="6.6" font-weight="700" fill="${ink}" text-anchor="middle">${num}</text>`
         + `<text x="60" y="84" font-size="5.6" letter-spacing="1.2" fill="${ink}" text-anchor="middle" opacity=".8">IMMIGRATION</text>`;
   } else if (st.s === 'circle'){
     art = `<circle cx="60" cy="60" r="42" fill="none" stroke="${ink}" stroke-width="2.4"/>`
         + `<circle cx="60" cy="60" r="37" fill="none" stroke="${ink}" stroke-width=".8" opacity=".5"/>`
-        + `<text x="60" y="47" font-size="14" font-weight="700" fill="${ink}" text-anchor="middle" letter-spacing="1">入国</text>`
-        + `<text x="60" y="61" font-size="8.2" font-weight="700" letter-spacing="2" fill="${ink}" text-anchor="middle">JAPAN</text>`
-        + `<text x="60" y="75" font-size="8.8" font-weight="700" letter-spacing=".6" fill="${ink}" text-anchor="middle">${date}</text>`
-        + `<text x="60" y="87" font-size="5.6" letter-spacing="1" fill="${ink}" text-anchor="middle" opacity=".8">IMMIGRATION</text>`;
+        + `<text x="60" y="46" font-size="13" font-weight="700" fill="${ink}" text-anchor="middle" letter-spacing="1">入国</text>`
+        + `<text x="60" y="60" font-size="8" font-weight="700" letter-spacing="1.8" fill="${ink}" text-anchor="middle">JAPAN</text>`
+        + `<text x="60" y="71" font-size="7.6" font-weight="700" letter-spacing=".2" fill="${ink}" text-anchor="middle">${date}</text>`
+        + `<text x="60" y="84" font-size="5.4" letter-spacing="1" fill="${ink}" text-anchor="middle" opacity=".8">IMMIGRATION</text>`;
   } else if (st.s === 'ovalarc'){
     const pid = 'sp' + i;
-    art = `<defs><path id="${pid}" d="M60 60 m-39 0 a39 39 0 1 1 78 0"/></defs>`
+    const c2 = fit(cap || 'ENTRY', 80, 10.2, .8);
+    art = `<defs><path id="${pid}" d="M60 60 m-38 0 a38 38 0 1 1 76 0"/></defs>`
         + `<ellipse cx="60" cy="62" rx="50" ry="35" fill="none" stroke="${ink}" stroke-width="2.2"/>`
         + `<ellipse cx="60" cy="62" rx="45" ry="30" fill="none" stroke="${ink}" stroke-width=".8" opacity=".55"/>`
-        + `<text fill="${ink}" font-size="8" font-weight="700" letter-spacing="2.2"><textPath href="#${pid}" startOffset="50%" text-anchor="middle">${name.slice(0,12)}</textPath></text>`
-        + `<text x="60" y="51" font-size="6.2" fill="${ink}" text-anchor="middle" opacity=".9">${st.ar || ''}</text>`
-        + `<text x="60" y="64" font-size="10.2" font-weight="700" letter-spacing=".8" fill="${ink}" text-anchor="middle">${cap.slice(0,12) || 'ENTRY'}</text>`
-        + `<text x="60" y="77" font-size="8.8" font-weight="700" fill="${ink}" text-anchor="middle">${date}</text>`
+        + `<text fill="${ink}" font-size="7.8" font-weight="700" letter-spacing="2"><textPath href="#${pid}" startOffset="50%" text-anchor="middle">${name}</textPath></text>`
+        + `<text x="60" y="51" font-size="6" fill="${ink}" text-anchor="middle" opacity=".9">${st.ar || ''}</text>`
+        + (cap ? `<text x="60" y="64" font-size="${c2.fs}" font-weight="700" letter-spacing="${c2.ls}" fill="${ink}" text-anchor="middle">${cap}</text>` : '')
+        + `<text x="60" y="77" font-size="8.4" font-weight="700" fill="${ink}" text-anchor="middle">${date}</text>`
         + ENTRY(60,88) + cr(34,83,.26);
   } else {
+    const n = fit(name, 64, 7.4, 1.2);
+    const c2 = fit(cap || 'ENTRY', 78, 9.8, .6);
     art = `<ellipse cx="60" cy="62" rx="50" ry="35" fill="none" stroke="${ink}" stroke-width="2.2"/>`
         + `<ellipse cx="60" cy="62" rx="45" ry="30" fill="none" stroke="${ink}" stroke-width=".8" opacity=".55"/>`
-        + `<text x="60" y="43" font-size="7.2" font-weight="700" letter-spacing="1.1" fill="${ink}" text-anchor="middle">${name.slice(0,14)}</text>`
-        + `<text x="60" y="59" font-size="10" font-weight="700" letter-spacing=".6" fill="${ink}" text-anchor="middle">${cap.slice(0,12) || 'ENTRY'}</text>`
-        + `<text x="60" y="72" font-size="8.8" font-weight="700" fill="${ink}" text-anchor="middle">${date}</text>`
+        + `<text x="60" y="44" font-size="${n.fs}" font-weight="700" letter-spacing="${n.ls}" fill="${ink}" text-anchor="middle">${name}</text>`
+        + (cap ? `<text x="60" y="59" font-size="${c2.fs}" font-weight="700" letter-spacing="${c2.ls}" fill="${ink}" text-anchor="middle">${cap}</text>` : '')
+        + `<text x="60" y="${cap ? 72 : 64}" font-size="8.4" font-weight="700" fill="${ink}" text-anchor="middle">${date}</text>`
         + ENTRY(60,84) + cr(34,80,.24);
   }
   return `<div class="stmp-w" style="--tilt:${tilt}deg">
