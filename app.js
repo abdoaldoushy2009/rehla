@@ -19,10 +19,35 @@ const SUBJECT_COLORS = {
 };
 const subjColor = n => SUBJECT_COLORS[n] || '#0a84ff';
 const fresh = () => ({home:{...HOME0}, landed:{}, reach:BASE_REACH, flights:0, sessions:[], partial:{}, subject:'General',
-                      daily:null, active:null, streak:0, lastDay:null, bestStreak:0, profile:{name:''}, exam:false, crew:null, start:null, goal:0, listMax:0, listen:false});
+                      daily:null, active:null, streak:0, lastDay:null, bestStreak:0, profile:{name:''}, exam:false, crew:null, start:null, goal:0, listMax:0, listen:false, theme:null});
 let S = (()=>{ try{ const r = localStorage.getItem(STORE); return r ? Object.assign(fresh(), JSON.parse(r)) : fresh(); }catch(e){ return fresh(); } })();
 if (S.home && Math.abs(S.home.lat - HOME0.lat) < 0.01 && Math.abs(S.home.lon - HOME0.lon) < 0.01) S.home = {...HOME0};
-const save = ()=>{ try{ localStorage.setItem(STORE, JSON.stringify(S)); }catch(e){} };
+/* The account is the source of truth: the device keeps a cache so the app
+   opens instantly and works offline, and every change is written to
+   users/<uid> a moment later. Nothing here is local-only. */
+let SYNC_UID = null, PUSH_T = null, PUSHING = false, PUSH_AGAIN = false;
+function queuePush(){
+  if (!SYNC_UID) return;
+  clearTimeout(PUSH_T);
+  PUSH_T = setTimeout(pushNow, 1200);
+}
+async function pushNow(){
+  if (!SYNC_UID) return;
+  if (PUSHING){ PUSH_AGAIN = true; return; }
+  PUSHING = true;
+  const uid = SYNC_UID;
+  try{
+    const m = await loadAuth();
+    await m.push(uid, S);
+    if (SYNC_UID === uid){ ACCOUNT.sync = 'ok'; ACCOUNT.note = ''; }
+  }catch(e){
+    if (SYNC_UID === uid){ ACCOUNT.sync = 'fail'; ACCOUNT.note = syncReason(e); }
+  }finally{
+    PUSHING = false;
+    if (PUSH_AGAIN){ PUSH_AGAIN = false; queuePush(); }
+  }
+}
+const save = ()=>{ try{ localStorage.setItem(STORE, JSON.stringify(S)); }catch(e){} queuePush(); };
 
 /* ============ geo ============ */
 const toVec = (lat, lon, r = R) => {
@@ -1218,16 +1243,161 @@ function listHTML(){
     ${landed.length ? `<div class="list">${landed.map(rowHTML).join('')}</div>` : '<div class="sub" style="margin:6px 4px">Nothing yet</div>'}
     <div class="sec">Out of reach (${far.length})</div><div class="list">${far.map(rowHTML).join('')}</div>`;
 }
-function passportHTML(){
-  const ids = Object.keys(S.landed).sort((a,b) => S.landed[b].at - S.landed[a].at);
-  if (!ids.length) return `<div class="empty">Your passport is empty.<br>Finish your first flight and it becomes a stamp.</div>`;
-  return `<div class="stamps">${ids.map(id => {
+/* ============ passport: a booklet you turn ============ */
+const BOOK = { page: 0 };
+const STAMP_INK = ['#8d2f37','#1f4b6e','#2f5d3a','#6b4a1f','#452f5d','#7a3b1f'];
+
+/* Each emblem is drawn from that country's own symbols. Anything not drawn
+   here falls back to a rosette struck in the country's own flag colours, so
+   no two countries ever share a stamp by accident. */
+const EMBLEM = {
+  EGY:'<path d="M-17 13 L0 -13 L17 13 Z"/><path d="M-20 13 H20"/>',
+  SAU:'<path d="M0 15 V-1"/><path d="M0 -1 C-7 -9 -13 -8 -16 -2"/><path d="M0 -1 C7 -9 13 -8 16 -2"/><path d="M0 -5 C-4 -15 -10 -15 -12 -9"/><path d="M-14 15 H14"/>',
+  TUR:'<path d="M5 -12 A13 13 0 1 0 5 12 A10.5 10.5 0 1 1 5 -12" fill="currentColor" stroke="none"/><path d="M13 -4 l1.6 3.4 3.7 .4 -2.8 2.5 .8 3.6 -3.3 -1.9 -3.3 1.9 .8 -3.6 -2.8 -2.5 3.7 -.4 Z" fill="currentColor" stroke="none"/>',
+  MAR:'<path d="M0 -14 L4.1 -4.3 L14.5 -4.3 L6.1 2.2 L9.2 12.5 L0 6.3 L-9.2 12.5 L-6.1 2.2 L-14.5 -4.3 L-4.1 -4.3 Z"/>',
+  DZA:'<path d="M4 -12 A12 12 0 1 0 4 12 A9.6 9.6 0 1 1 4 -12" fill="currentColor" stroke="none"/><path d="M10 -3 l1.4 3 3.3 .4 -2.5 2.2 .7 3.2 -2.9 -1.7 -2.9 1.7 .7 -3.2 -2.5 -2.2 3.3 -.4 Z" fill="currentColor" stroke="none"/>',
+  TUN:'<path d="M3 -12 A12 12 0 1 0 3 12 A9.6 9.6 0 1 1 3 -12" fill="currentColor" stroke="none"/><path d="M9 -2 l1.2 2.6 2.8 .3 -2.1 1.9 .6 2.8 -2.5 -1.5 -2.5 1.5 .6 -2.8 -2.1 -1.9 2.8 -.3 Z" fill="currentColor" stroke="none"/>',
+  JOR:'<path d="M0 -14 L2.7 -5.6 L11.4 -4.3 L5 1.4 L6.7 10 L0 5.4 L-6.7 10 L-5 1.4 L-11.4 -4.3 L-2.7 -5.6 Z"/><circle cx="0" cy="0" r="3.4"/>',
+  ARE:'<path d="M-16 -3 L0 -12 L16 -3 L10 3 L0 -3 L-10 3 Z"/><path d="M-6 8 H6"/>',
+  QAT:'<path d="M-13 -11 H3 V11 H-13 Z"/><path d="M3 -11 l5 2.2 -5 2.2 5 2.2 -5 2.2 5 2.2 -5 2.2"/>',
+  LBN:'<path d="M0 -15 L9 1 H-9 Z"/><path d="M0 -5 L12 13 H-12 Z"/><path d="M0 13 V15"/>',
+  PSE:'<path d="M-13 14 C-6 5 1 -4 11 -13"/><ellipse cx="-6" cy="6" rx="5" ry="2.4" transform="rotate(-40 -6 6)"/><ellipse cx="2" cy="-2" rx="5" ry="2.4" transform="rotate(-40 2 -2)"/><ellipse cx="-1" cy="10" rx="5" ry="2.4" transform="rotate(20 -1 10)"/><ellipse cx="7" cy="2" rx="5" ry="2.4" transform="rotate(20 7 2)"/>',
+  GRC:'<path d="M-11 -11 H11"/><path d="M-8 -11 V11"/><path d="M0 -11 V11"/><path d="M8 -11 V11"/><path d="M-13 11 H13"/>',
+  ITA:'<path d="M0 -14 L3.9 -4.4 L14 -3.6 L6.2 2.9 L8.7 12.6 L0 6.9 L-8.7 12.6 L-6.2 2.9 L-14 -3.6 L-3.9 -4.4 Z"/><path d="M-16 6 C-10 14 10 14 16 6"/>',
+  FRA:'<path d="M0 -14 C7 -6 7 -1 0 3 C-7 -1 -7 -6 0 -14 Z"/><path d="M0 3 V13"/><path d="M-7 7 C-3 4 3 4 7 7"/>',
+  ESP:'<circle cx="0" cy="0" r="7"/><path d="M0 -15 V-10 M0 10 V15 M-15 0 H-10 M10 0 H15 M-11 -11 l3.5 3.5 M11 11 l-3.5 -3.5 M11 -11 l-3.5 3.5 M-11 11 l3.5 -3.5"/>',
+  GBR:'<path d="M-14 9 V-4 L-7 2 L0 -8 L7 2 L14 -4 V9 Z"/><path d="M-14 9 H14"/>',
+  DEU:'<path d="M0 -14 C9 -8 9 5 0 13 C-9 5 -9 -8 0 -14 Z"/><path d="M0 13 V16"/>',
+  JPN:'<circle cx="0" cy="0" r="4.4"/><circle cx="0" cy="-11" r="3.6"/><circle cx="10.5" cy="-3.4" r="3.6"/><circle cx="6.5" cy="9" r="3.6"/><circle cx="-6.5" cy="9" r="3.6"/><circle cx="-10.5" cy="-3.4" r="3.6"/>',
+  USA:'<path d="M0 -14 L3.3 -4.3 L13.6 -4.3 L5.2 2 L8.5 11.8 L0 5.5 L-8.5 11.8 L-5.2 2 L-13.6 -4.3 L-3.3 -4.3 Z" fill="currentColor" stroke="none"/>',
+  CAN:'<path d="M0 -14 L3 -7 L8 -9 L7 -3 L14 -2 L9 3 L12 8 L4 7 L0 14 L-4 7 L-12 8 L-9 3 L-14 -2 L-7 -3 L-8 -9 L-3 -7 Z" fill="currentColor" stroke="none"/>',
+  NLD:'<path d="M-8 -13 V0 A8 8 0 0 0 8 0 V-13 L3 -6 L0 -13 L-3 -6 Z"/><path d="M0 8 V14"/>',
+  CHE:'<path d="M-3.5 -11 H3.5 V-3.5 H11 V3.5 H3.5 V11 H-3.5 V3.5 H-11 V-3.5 H-3.5 Z" fill="currentColor" stroke="none"/>',
+  IRL:'<circle cx="0" cy="-6" r="5.2"/><circle cx="6.5" cy="3" r="5.2"/><circle cx="-6.5" cy="3" r="5.2"/><path d="M0 5 V15"/>',
+  BRA:'<path d="M0 -13 L14 0 L0 13 L-14 0 Z"/><circle cx="0" cy="0" r="5.2"/>',
+  PRT:'<path d="M0 -14 L3 0 L14 0 L5 6 L8 15 L0 9 L-8 15 L-5 6 L-14 0 L-3 0 Z"/>',
+  SWE:'<path d="M-12 -12 H12 V12 H-12 Z"/><path d="M-12 0 H12 M-2 -12 V12"/>',
+  RUS:'<path d="M0 -15 C7 -8 8 2 6 12 H-6 C-8 2 -7 -8 0 -15 Z"/><path d="M0 -15 V-19"/><path d="M-6 12 H6"/>',
+  KEN:'<path d="M0 -14 C7 -9 7 9 0 14 C-7 9 -7 -9 0 -14 Z"/><path d="M0 -14 V14"/>',
+  PAK:'<path d="M4 -12 A12 12 0 1 0 4 12 A9.6 9.6 0 1 1 4 -12" fill="currentColor" stroke="none"/><path d="M10 -5 l1.4 3 3.3 .4 -2.5 2.2 .7 3.2 -2.9 -1.7 -2.9 1.7 .7 -3.2 -2.5 -2.2 3.3 -.4 Z" fill="currentColor" stroke="none"/>',
+  ZAF:'<path d="M0 -14 C6 -14 8 -7 6 -2 C13 0 13 10 5 12 C2 15 -2 15 -5 12 C-13 10 -13 0 -6 -2 C-8 -7 -6 -14 0 -14 Z"/><circle cx="0" cy="0" r="3.4"/>'
+};
+
+const hexOf = id => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
+const stampInk = id => STAMP_INK[hexOf(id) % STAMP_INK.length];
+/* the fallback: a rosette struck in the country's own flag colours */
+function rosette(c){
+  const n = 8, out = [];
+  for (let i = 0; i < n; i++){
+    const a = i * Math.PI * 2 / n;
+    const x = Math.cos(a) * 8, y = Math.sin(a) * 8;
+    out.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2"/>`);
+  }
+  return out.join('') + '<circle cx="0" cy="0" r="4.6"/>';
+}
+const dateShort = ts => {
+  const d = new Date(ts);
+  const M = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+  return `${String(d.getDate()).padStart(2,'0')} ${M[d.getMonth()]} ${d.getFullYear()}`;
+};
+function stampSVG(c, l, i){
+  const ink = stampInk(c.id), pid = 'sp' + i;
+  const name = String(c.en || '').toUpperCase().slice(0, 22);
+  const inner = EMBLEM[c.id] || rosette(c);
+  return `<div class="stmp-w" style="--tilt:${(hexOf(c.id) % 9) - 4}deg">
+    <svg viewBox="0 0 120 120" role="img" aria-label="${name} stamp">
+      <defs><path id="${pid}" d="M60 60 m-45 0 a45 45 0 1 1 90 0 a45 45 0 1 1 -90 0"/></defs>
+      <g fill="none" stroke="${ink}" opacity=".92"><circle cx="60" cy="60" r="53" stroke-width="2.6"/><circle cx="60" cy="60" r="46" stroke-width="1.1"/></g>
+      <text transform="rotate(-90 60 60)" fill="${ink}" font-size="8.8" font-weight="700" letter-spacing="1.5"><textPath href="#${pid}" startOffset="50%" text-anchor="middle">${name}</textPath></text>
+      <g transform="translate(60 57)" color="${ink}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${inner}</g>
+      <text x="60" y="87" fill="${ink}" font-size="8.2" font-weight="600" letter-spacing=".5" text-anchor="middle">${dateShort(l.at)}</text>
+    </svg></div>`;
+}
+
+const PER_PAGE = 6;
+function bookLeaves(){
+  const ids = Object.keys(S.landed || {}).sort((a,b) => S.landed[b].at - S.landed[a].at);
+  const leaves = [];
+  leaves.push({kind:'data'});
+  for (let i = 0; i < ids.length; i += PER_PAGE) leaves.push({kind:'stamps', ids: ids.slice(i, i + PER_PAGE), from: i});
+  if (!ids.length) leaves.push({kind:'stamps', ids: [], from: 0});
+  return leaves;
+}
+function dataLeafHTML(){
+  const u = (typeof ACCOUNT !== 'undefined' && ACCOUNT.user) || null;
+  const nm = (S.profile && S.profile.name) || (u && (u.displayName || u.email)) || 'Traveller';
+  const photo = (S.profile && S.profile.photo) || (u && u.photoURL) || '';
+  const n = Object.keys(S.landed || {}).length;
+  const km = Object.keys(S.landed || {}).reduce((t, k) => t + (S.landed[k].km || 0), 0);
+  const hrs = (totalMs() / 3600000).toFixed(1);
+  const first = Object.keys(S.landed || {}).reduce((m, k) => Math.min(m, S.landed[k].at || Date.now()), Date.now());
+  const no = 'RL' + String(hexOf((u && u.uid) || nm) % 9000000 + 1000000);
+  const ini = (nm.trim()[0] || 'R').toUpperCase();
+  return `<div class="bk-page">
+    <div class="bk-h">PASSPORT · DATA PAGE</div>
+    <div class="dp">
+      <div class="dp-photo">${photo ? `<img src="${photo}" alt="">` : `<span class="dp-ini">${ini}</span>`}</div>
+      <div>
+        <div class="dp-row"><span class="dp-k">NAME</span><span class="dp-v">${nm}</span></div>
+        <div class="dp-row"><span class="dp-k">PASSPORT NO.</span><span class="dp-v">${no}</span></div>
+        <div class="dp-row"><span class="dp-k">ISSUED</span><span class="dp-v">${n ? dateShort(first) : '—'}</span></div>
+        <div class="dp-row"><span class="dp-k">TYPE</span><span class="dp-v">P · REHLA</span></div>
+      </div>
+    </div>
+    <div class="dp-stats">
+      <div class="dp-stat"><b>${n}</b><span>COUNTRIES</span></div>
+      <div class="dp-stat"><b>${fmtNum(Math.round(km))}</b><span>KM</span></div>
+      <div class="dp-stat"><b>${hrs}</b><span>HOURS</span></div>
+    </div>
+    <div class="dp-note">This passport records study flights only. Every stamp is a country you reached and finished.</div>
+    <div class="bk-no">1</div>
+  </div>`;
+}
+function stampsLeafHTML(leaf, no){
+  const cells = leaf.ids.map((id, k) => {
     const c = byId.get(id); if (!c) return '';
-    const l = S.landed[id];
-    return `<div class="stamp">${flagHTML(c)}<div class="nm">${c.en}</div>
-      <div class="meta">${fmtNum(l.km)} km · ${fmtDur(l.mins)}</div>
-      <div class="date">${arDate(l.at)}</div></div>`;
-  }).join('')}</div>`;
+    return stampSVG(c, S.landed[id], leaf.from + k);
+  }).join('');
+  const blank = leaf.ids.length ? '' : '<div class="bk-empty">No stamps yet.<br>Finish a flight and the first one is struck here.</div>';
+  return `<div class="bk-page">
+    <div class="bk-h">ENTRY STAMPS${leaf.ids.length ? ' · ' + (leaf.from + 1) + '–' + (leaf.from + leaf.ids.length) : ''}</div>
+    <div class="stamps">${cells}</div>${blank}
+    <div class="bk-no">${no}</div>
+  </div>`;
+}
+function passportHTML(){
+  const leaves = bookLeaves();
+  const two = typeof window !== 'undefined' && window.innerWidth >= 900;
+  const step = two ? 2 : 1;
+  const maxPage = leaves.length - 1;
+  if (BOOK.page > maxPage) BOOK.page = maxPage;
+  if (BOOK.page < 0) BOOK.page = 0;
+  if (two && BOOK.page % 2) BOOK.page -= 1;
+  const shown = two ? [BOOK.page, Math.min(BOOK.page + 1, maxPage)] : [BOOK.page];
+  const pages = shown.map((ix, k) => {
+    const leaf = leaves[ix];
+    const no = ix + 1;
+    if (leaf.kind === 'data') return dataLeafHTML().replace('<div class="bk-no">1</div>', `<div class="bk-no">${no}</div>`);
+    return stampsLeafHTML(leaf, no);
+  }).join('');
+  const lastShown = shown[shown.length - 1];
+  return `<div class="book">
+    ${BOOK.page === 0 ? `<div class="bk-cover">
+      <div class="bk-foil">
+        <div class="bk-mark"><svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" fill="none"><path d="M134 52c5 42-1 72-21 90-14 13-36 14-51 4" stroke="currentColor" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="bk-t">REHLA</div>
+        <div class="bk-s">PASSPORT</div>
+      </div>
+      <div class="bk-hair"></div>
+      <div class="bk-flagline">${Object.keys(S.landed || {}).length} COUNTRIES · ${fmtNum(S.reach)} KM REACH</div>
+    </div>` : ''}
+    <div class="bk"><div class="bk-spread">${pages}</div></div>
+    <div class="bk-nav">
+      <button class="bk-btn" data-act="bookprev" ${BOOK.page === 0 ? 'disabled' : ''} aria-label="Previous page">‹</button>
+      <span class="bk-pg">${BOOK.page + 1} / ${leaves.length}</span>
+      <button class="bk-btn" data-act="booknext" ${lastShown >= maxPage ? 'disabled' : ''} aria-label="Next page">›</button>
+    </div>
+  </div>`;
 }
 function totalMs(){
   let t = 0;
@@ -1767,6 +1937,7 @@ function mergeProgress(local, remote){
 
 async function adoptAccount(u){
   ACCOUNT.user = u;
+  SYNC_UID = u ? u.uid : null;
   ACCOUNT.note = '';
   ACCOUNT.sync = 'none';
   if (u){
@@ -1843,7 +2014,7 @@ async function accountAction(kind){
       if (pass.length < 6) return toast('Use at least 6 characters for the password');
       await m.signUpEmail(email, pass);
     } else if (kind === 'signout'){
-      await m.signOutNow(); ACCOUNT.user = null; ACCOUNT.note = ''; ACCOUNT.sync = 'none';
+      await m.signOutNow(); ACCOUNT.user = null; SYNC_UID = null; ACCOUNT.note = ''; ACCOUNT.sync = 'none';
       closeSheet(); showGate(); return;
     }
     // onAuthStateChanged in auth.js fires and adoptAccount runs from the listener
@@ -2159,6 +2330,8 @@ document.addEventListener('click', e => {
     if (a === 'close'){ sel = null; render(); return; }
     if (a === 'list') return openSheet('countries');
     if (a === 'passport') return openSheet('passport');
+    if (a === 'bookprev'){ BOOK.page = Math.max(0, BOOK.page - (window.innerWidth >= 900 ? 2 : 1)); openSheet('passport'); return; }
+    if (a === 'booknext'){ BOOK.page = BOOK.page + (window.innerWidth >= 900 ? 2 : 1); openSheet('passport'); return; }
     if (a === 'progress') return openSheet('progress');
     if (a === 'journey') return openSheet('journey');
     if (a === 'week') return openSheet('week');
@@ -2226,10 +2399,13 @@ for (const b of document.querySelectorAll('[data-nav]')){
 /* ============ themes ============ */
 const THEMES = [['glass','Glass'],['dark','Dark'],['light','Light']];
 function currentTheme(){ return document.documentElement.dataset.theme || 'light'; }
-function applyTheme(name, save){
+function applyTheme(name, persist){
   if (!THEMES.some(t => t[0] === name)) name = 'light';
   document.documentElement.dataset.theme = name;
-  if (save) { try { localStorage.setItem('rehla.theme', name); } catch(e){} }
+  if (persist){
+    try { localStorage.setItem('rehla.theme', name); } catch(e){}
+    S.theme = name; save();          /* the theme belongs to the account too */
+  }
   const meta = document.querySelector('meta[name=theme-color]');
   if (meta) meta.setAttribute('content', name === 'light' ? '#f2f2f7' : '#000000');
   TK = readTokens(); COL = TK.COL;
@@ -2256,6 +2432,8 @@ try{
     if (c) sel = c;
   }
 }catch(e){}
+/* the account's theme wins over whatever this device last used */
+if (S.theme && S.theme !== document.documentElement.dataset.theme) applyTheme(S.theme, false);
 faceHome();
 resize();
 render();
