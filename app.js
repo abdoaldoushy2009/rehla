@@ -1701,7 +1701,7 @@ gateNote('Checking your session…');
 /* ============ account: real sign-in, guest still works ============ */
 let ACCOUNT = {user: null, note: '', sync: 'none'};   // sync: none | ok | fail
 let authMod = null;
-const loadAuth = async () => { if (!authMod) authMod = await import('./auth.js?v=2'); return authMod; };
+const loadAuth = async () => { if (!authMod) authMod = await import('./auth.js?v=3'); return authMod; };
 
 function mergeProgress(local, remote){
   if (!remote) return local || {};
@@ -2222,9 +2222,9 @@ render();
 requestAnimationFrame(animate);
 // accounts are loaded lazily so a blocked CDN can never stop the app from flying
 loadAuth().then(m => { m.init(); m.onUser(u => {
-    /* a null here can just mean "not restored yet", so give the session a moment
-       before offering the form to someone who is already signed in */
-    if (!u) setTimeout(() => { if (!ACCOUNT.user){ gateBusy(false); gateNote(''); } }, 1400);
+    /* only offer the form once the auth layer has really answered, so a signed-in
+       person never sees it while their session is still being restored */
+    m.onReady(x => { if (!x && !ACCOUNT.user){ gateBusy(false); gateNote(''); } });
     adoptAccount(u).then(() => { if (ACCOUNT.user) hideGate(); });
   }); })
   .catch(e => gateNote('Could not reach the sign-in service. Check the connection and reload.', 'bad'));
