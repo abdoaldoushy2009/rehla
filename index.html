@@ -210,6 +210,16 @@
     font-size:13px;font-weight:500;letter-spacing:-.01em;line-height:1;padding:8px 12px;border-radius:999px}
   .nlink:hover{color:var(--label);background:var(--nav-hover)}
   .nlink:active{opacity:.6}
+  /* chips that pick a destination (share card) */
+  .chips{flex-wrap:wrap}
+  .chip.on{color:var(--on-accent);background:var(--accent);font-weight:600;box-shadow:none}
+  /* focus mode: the screen that holds a running flight */
+  .sheet[data-kind="focuslock"] header.bar .done{display:none}
+  .flock{padding:44px 6px 10px;text-align:center}
+  .flocktag{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--label-3)}
+  .flockbig{font-size:76px;font-weight:800;letter-spacing:-.045em;line-height:1;font-variant-numeric:tabular-nums;margin:14px 0 6px}
+  .flocksub{font-size:17px;font-weight:600;color:var(--label-2)}
+  .flockline{font-size:14px;color:var(--label-3);margin-top:12px}
   .chips{display:flex;gap:6px}
   .chip{font-size:13px;font-weight:500;color:var(--label-2);background:var(--material-chrome);
     -webkit-backdrop-filter:blur(24px) saturate(var(--sat));backdrop-filter:blur(24px) saturate(var(--sat));

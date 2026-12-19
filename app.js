@@ -46,6 +46,15 @@ function publicCard(){
 /* ---- the share card: the journey drawn as a picture ----
    Drawn here rather than screenshotted so it exports clean at any size. */
 let SHARE_URL = '';
+let SHARE_PICK = 'li-post';
+/* the platform decides the canvas size, never the other way round */
+const SHARE_SIZES = {
+  'li-post':   { w: 1200, h: 1200, label: 'LinkedIn post' },
+  'li-story':  { w: 1080, h: 1920, label: 'LinkedIn story' },
+  'wa':        { w: 1080, h: 1080, label: 'WhatsApp' },
+  'ig-post':   { w: 1080, h: 1350, label: 'Instagram post' },
+  'ig-story':  { w: 1080, h: 1920, label: 'Instagram story' }
+};
 function shareFacts(){
   const c = publicCard();
   const landed = Object.keys(S.landed || {}).length;
@@ -54,55 +63,62 @@ function shareFacts(){
            reach: Math.round(S.reach || 0) };
 }
 function drawShareCard(){
+  const size = SHARE_SIZES[SHARE_PICK] || SHARE_SIZES['li-post'];
+  const W = size.w, H = size.h;
   const f = shareFacts();
-  const W = 1200, H = 630;
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const g = c.getContext('2d');
-  const F = (w, sz) => `${w} ${sz}px -apple-system, "SF Pro Display", "Helvetica Neue", Segoe UI, Roboto, sans-serif`;
+  const F = (w, sz) => `${w} ${Math.round(sz)}px -apple-system, "SF Pro Display", "Helvetica Neue", Segoe UI, Roboto, sans-serif`;
+  const m = Math.round(W * 0.075);
+  const tall = H / W > 1.2;
 
   g.fillStyle = '#05070c'; g.fillRect(0, 0, W, H);
   /* one long arc, the flight path, with a lit plane at its end */
-  g.strokeStyle = 'rgba(120,180,255,.22)'; g.lineWidth = 2;
-  g.beginPath(); g.moveTo(-40, 520); g.bezierCurveTo(340, 300, 760, 250, 1240, 120); g.stroke();
-  g.strokeStyle = 'rgba(120,180,255,.10)';
-  g.beginPath(); g.moveTo(-40, 600); g.bezierCurveTo(360, 430, 780, 400, 1240, 300); g.stroke();
+  g.strokeStyle = 'rgba(120,180,255,.22)'; g.lineWidth = Math.max(2, W / 600);
+  g.beginPath(); g.moveTo(-W * 0.04, H * 0.80); g.bezierCurveTo(W * 0.30, H * 0.60, W * 0.66, H * 0.42, W * 1.04, H * 0.18); g.stroke();
+  g.strokeStyle = 'rgba(120,180,255,.09)';
+  g.beginPath(); g.moveTo(-W * 0.04, H * 0.92); g.bezierCurveTo(W * 0.32, H * 0.78, W * 0.70, H * 0.66, W * 1.04, H * 0.46); g.stroke();
   g.fillStyle = '#7ab6ff';
-  g.beginPath(); g.arc(1046, 196, 7, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.arc(W * 0.87, H * 0.27, Math.max(6, W / 160), 0, Math.PI * 2); g.fill();
 
   /* wordmark */
-  g.fillStyle = 'rgba(255,255,255,.55)'; g.font = F(600, 22);
-  g.letterSpacing = '6px';
-  g.fillText('REHLA', 72, 92);
-  g.letterSpacing = '0px';
+  g.fillStyle = 'rgba(255,255,255,.55)'; g.font = F(600, W * 0.019);
+  if ('letterSpacing' in g) g.letterSpacing = Math.round(W * 0.005) + 'px';
+  g.fillText('REHLA', m, m + W * 0.01);
+  if ('letterSpacing' in g) g.letterSpacing = '0px';
 
   /* the number that matters */
-  g.fillStyle = '#ffffff'; g.font = F(800, 190);
-  g.fillText(String(f.hours), 64, 320);
-  const wHours = g.measureText(String(f.hours)).width;
-  g.fillStyle = 'rgba(255,255,255,.55)'; g.font = F(600, 30);
-  g.fillText('hours', 64 + wHours + 18, 318);
+  const bigY = tall ? H * 0.40 : H * 0.46;
+  const bigSize = tall ? W * 0.30 : W * 0.22;
+  g.fillStyle = '#ffffff'; g.font = F(800, bigSize);
+  const num = String(f.hours);
+  g.fillText(num, m - W * 0.006, bigY);
+  const wNum = g.measureText(num).width;
+  g.fillStyle = 'rgba(255,255,255,.55)'; g.font = F(600, bigSize * 0.17);
+  g.fillText('hours', m + wNum + W * 0.015, bigY);
 
-  g.fillStyle = 'rgba(255,255,255,.72)'; g.font = F(500, 32);
-  g.fillText('studied in the air', 68, 372);
+  g.fillStyle = 'rgba(255,255,255,.72)'; g.font = F(500, W * 0.028);
+  g.fillText('studied in the air', m, bigY + W * 0.055);
 
   /* three real numbers */
   const row = [
     [String(f.landed), f.landed === 1 ? 'country landed' : 'countries landed'],
-    [String(f.bestStreak), f.bestStreak === 1 ? 'day streak' : 'day streak'],
+    [String(f.bestStreak), 'day streak'],
     ['Lv ' + f.level, 'level']
   ];
-  let x = 68;
-  for (const [big, small] of row){
-    g.fillStyle = '#ffffff'; g.font = F(700, 44);
-    g.fillText(big, x, 476);
-    g.fillStyle = 'rgba(255,255,255,.50)'; g.font = F(500, 20);
-    g.fillText(small, x, 504);
-    x += 210;
-  }
+  const rowY = tall ? H * 0.60 : H * 0.74;
+  const step = (W - m * 2) / 3;
+  row.forEach(([big, small], i) => {
+    const x = m + step * i;
+    g.fillStyle = '#ffffff'; g.font = F(700, W * 0.045);
+    g.fillText(big, x, rowY);
+    g.fillStyle = 'rgba(255,255,255,.50)'; g.font = F(500, W * 0.020);
+    g.fillText(small, x, rowY + W * 0.032);
+  });
 
-  g.fillStyle = 'rgba(255,255,255,.34)'; g.font = F(500, 20);
-  g.fillText('abdoaldoushy2009.github.io/rehla', 68, 580);
+  g.fillStyle = 'rgba(255,255,255,.34)'; g.font = F(500, W * 0.019);
+  g.fillText('abdoaldoushy2009.github.io/rehla', m, H - m);
   return c;
 }
 async function buildShare(){
@@ -111,10 +127,37 @@ async function buildShare(){
     SHARE_URL = c.toDataURL('image/png');
   }catch(e){ SHARE_URL = ''; }
 }
+/* ---- Focus mode ----
+   While a flight runs with focus on, every way out of the session lands on the
+   same screen. Nothing is hidden: the flight is running and stopping it is one
+   plain button. */
+function focusLocked(){ return !!(S.focusMode && S.active && S.active.running); }
+function focusLockHTML(){
+  const a = S.active;
+  if (!a) return `<div class="empty">No flight is running.</div>`;
+  const c = byId.get(a.id) || { en: 'your flight' };
+  const left = Math.max(0, a.target - elapsed());
+  const done = elapsed();
+  const fmt = t => { t = Math.max(0, Math.floor(t / 1000));
+    const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
+    return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(sec).padStart(2, '0'); };
+  return `<div class="flock">
+    <div class="flocktag">Focus mode</div>
+    <div class="flockbig">${fmt(left)}</div>
+    <div class="flocksub">left to ${c.en}</div>
+    <div class="flockline">${fmt(done)} studied · the app keeps you here until you stop</div>
+    <button class="btn ghost block" data-act="focusstop" style="margin-top:26px">Stop the flight</button>
+    <div class="formula" style="text-align:center;margin-top:14px">Stopping the flight is the way out. Focus mode goes off with it.</div>
+  </div>`;
+}
+
 function shareHTML(){
-  const f = shareFacts();
-  return `<div class="sub" style="margin:0 4px 10px">This is what gets shared: your own numbers, nothing made up.</div>
-    ${SHARE_URL ? `<img src="${SHARE_URL}" alt="Your journey card" style="width:100%;border-radius:16px;display:block;box-shadow:var(--shadow)">`
+  const chips = Object.keys(SHARE_SIZES).map(k => `<button class="chip${k === SHARE_PICK ? ' on' : ''}" data-act="sharepick" data-p="${k}">${SHARE_SIZES[k].label}</button>`).join('');
+  const size = SHARE_SIZES[SHARE_PICK];
+  return `<div class="sec">Where it is going</div>
+    <div class="chips">${chips}</div>
+    <div class="sub" style="margin:10px 4px 10px">${size.w} × ${size.h}. Your own numbers, nothing made up.</div>
+    ${SHARE_URL ? `<img src="${SHARE_URL}" alt="Your journey card" style="width:100%;border-radius:14px;display:block;box-shadow:var(--shadow)">`
       : `<div class="empty inline">Drawing your card…</div>`}
     <div class="row" style="margin-top:14px">
       <button class="btn primary grow" data-act="sharesend">Share</button>
@@ -1105,6 +1148,9 @@ function renderPanel(){
       ${!isLanded && reachable ? `<div class="examrow"><div class="grow"><div class="nm">Exam mode</div>
         <div class="meta">No pausing. Leaving the page loses the flight.</div></div>
         <button class="switch ${S.exam?'on':''}" data-act="exam" aria-label="Exam mode"><i></i></button></div>` : ''}
+      ${!isLanded && reachable ? `<div class="examrow"><div class="grow"><div class="nm">Focus mode</div>
+        <div class="meta">${S.focusMode ? 'On — the app holds you in this flight until you stop it.' : 'Off — the timer keeps running while you move around.'}</div></div>
+        <button class="switch ${S.focusMode?'on':''}" data-act="focus" aria-label="Focus mode"><i></i></button></div>` : ''}
       <div class="formula">Flight time = great-circle distance ÷ 850 km/h + 30 min for taxi, climb and descent</div>
     </div>`;
     hintEl.style.opacity = 0;
@@ -1299,6 +1345,9 @@ let leftDuringFlight = false;
 window.addEventListener('beforeunload', e => {
   if (S.active && S.active.running){ e.preventDefault(); e.returnValue = ''; }
 });
+/* focus mode: a running flight keeps him in the app, and the back gesture is
+   caught by the same lock rather than dropping him somewhere unexpected */
+window.addEventListener('popstate', () => { if (focusLocked()) openSheet('focuslock'); });
 
 /* ============ sheets ============ */
 const sheet = $('sheet'), sheetTitle = $('sheetTitle'), sheetContent = $('sheetContent');
@@ -1307,6 +1356,8 @@ function closeSheet(){
   if (GROUP_UNSUB){ try{ GROUP_UNSUB(); }catch(e){} GROUP_UNSUB = null; }
 }
 function openSheet(kind){
+  if (kind !== 'focuslock' && focusLocked()) kind = 'focuslock';
+  if (kind === 'focuslock') sheetTitle.textContent = 'Focus mode';
   if (kind === 'countries') sheetTitle.textContent = 'All countries';
   if (kind === 'passport')  sheetTitle.textContent = 'Passport';
   if (kind === 'progress')  sheetTitle.textContent = 'Progress';
@@ -1330,12 +1381,23 @@ function openSheet(kind){
     : kind === 'crew' ? crewHTML()
     : kind === 'profile' ? profileHTML()
     : kind === 'account' ? accountHTML()
+    : kind === 'focuslock' ? focusLockHTML()
     : kind === 'share' ? shareHTML()
     : kind === 'listen' ? listenHTML()
     : kind === 'country' ? countryHTML() : kind === 'friend' ? friendHTML() : kind === 'group' ? groupHTML() : navHTML();
   /* every section is a page: a large title that scrolls away, and the bar
      title that takes its place once the page is scrolled */
   sheetContent.innerHTML = `<h1 class="ltitle">${sheetTitle.textContent}</h1>` + body;
+  if (kind === 'focuslock') setTimeout(() => { const t = setInterval(() => {
+      if (sheet.dataset.kind !== 'focuslock' || !focusLocked()){ clearInterval(t); return; }
+      const big = sheetContent.querySelector('.flockbig'); const line = sheetContent.querySelector('.flockline');
+      const a = S.active; if (!a) return;
+      const fmt = x => { x = Math.max(0, Math.floor(x / 1000));
+        const hh = Math.floor(x / 3600), mm = Math.floor((x % 3600) / 60), ss = x % 60;
+        return (hh ? hh + ':' + String(mm).padStart(2, '0') : mm) + ':' + String(ss).padStart(2, '0'); };
+      if (big) big.textContent = fmt(Math.max(0, a.target - elapsed()));
+      if (line) line.textContent = fmt(elapsed()) + ' studied · the app keeps you here until you stop';
+    }, 1000); }, 0);
   if (kind === 'account') setTimeout(wireAccount, 0);
   if (kind === 'share' && !SHARE_URL){
     buildShare().then(() => { if (sheet.dataset.kind === 'share') openSheet('share'); });
@@ -3063,7 +3125,11 @@ document.addEventListener('click', e => {
       save(); openSheet('listen');
       return;
     }
+    if (a === 'focus'){ S.focusMode = !S.focusMode; save(); renderPanel();
+      toast(S.focusMode ? 'Focus mode on — the app holds you in the flight' : 'Focus mode off'); return; }
+    if (a === 'focusstop'){ S.focusMode = false; abortFlight(); closeSheet(); return; }
     if (a === 'shareopen'){ SHARE_URL = ''; openSheet('share'); return; }
+    if (a === 'sharepick'){ SHARE_PICK = actEl.dataset.p || 'li-post'; SHARE_URL = ''; openSheet('share'); return; }
     if (a === 'sharesend'){ shareSend(); return; }
     if (a === 'sharesave'){ shareSave(); return; }
     if (a === 'listenplay'){
