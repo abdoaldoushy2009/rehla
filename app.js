@@ -445,6 +445,7 @@ function renderPanel(){
     panel.innerHTML = `<div class="card">
       <div class="dest">${flagHTML(c,'lg')}<div><div class="nm">${c.en}</div>
         <div class="meta">${c.sub} · ${fmtNum(c.dist)} km</div></div></div>
+      <div class="factcard" id="factcard"><span class="fc-dot"></span><span class="fc-txt">${(c.f && c.f[0]) || ''}</span></div>
       <div class="state" style="margin-top:10px"><span class="dot ${paused?'amber':'green'}"></span>
         ${paused ? 'Paused' : 'In flight'}</div>
       <div class="timer" id="timer">${fmtClock(a.target - elapsed())}</div>
@@ -508,7 +509,20 @@ function elapsed(){
   const a = S.active; if (!a) return 0;
   return (a.base || 0) + (a.running ? Date.now() - a.startedAt : 0);
 }
-let lastTick = 0, lastArc = 0;
+let lastTick = 0, lastArc = 0, factIdx = 0, factTimer = null;
+function startFacts(c){
+  clearInterval(factTimer); factIdx = 0;
+  const facts = (c && c.f) ? c.f.slice() : [];
+  if (facts.length < 2) return;
+  factTimer = setInterval(() => {
+    const el = document.getElementById('factcard');
+    if (!el || !S.active){ clearInterval(factTimer); return; }
+    factIdx = (factIdx + 1) % facts.length;
+    const t = el.querySelector('.fc-txt'); if (!t) return;
+    el.classList.add('fade');
+    setTimeout(() => { t.textContent = facts[factIdx]; el.classList.remove('fade'); }, 240);
+  }, 11000);
+}
 function tickTimer(){
   const a = S.active; if (!a) return;
   const now = performance.now();
@@ -535,7 +549,7 @@ function beginFlight(id){
   sel = c;
   S.active = {id, startedAt: Date.now(), base: S.partial[id] || 0, running: true, target: c.mins * 60000, sub: S.subject || 'General'};
   askNotify();
-  save(); requestFreeze(); render();
+  save(); requestFreeze(); render(); startFacts(c);
 }
 function pauseFlight(){
   const a = S.active; if (!a || !a.running) return;
@@ -559,6 +573,7 @@ function abortFlight(){
   const a = S.active; if (!a) return;
   if (S.daily && S.daily.id === a.id && S.daily.date === dayKey()) S.daily.state = 'lost';
   commit(a);
+  clearInterval(factTimer);
   S.active = null; save(); releaseFreeze(); render(); toast('Flight ended — progress saved');
 }
 function land(){
