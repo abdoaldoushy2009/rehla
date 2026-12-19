@@ -513,8 +513,7 @@
     .timer.small{font-size:48px}
     /* desktop too: the section takes the whole window, centred reading column */
     .sheet .body{inset:0;width:auto;height:auto;max-width:none;border-radius:0;transform:none}
-    .sheet .content{padding:0 0 48px}
-    .sheet .content > *{max-width:640px;margin-left:auto;margin-right:auto}
+    .sheet .content{padding:0 max(24px, calc((100% - 640px) / 2)) 48px}
     .sheet header.bar{max-width:640px;margin:0 auto;width:100%}
     @keyframes up{from{transform:translateY(100%)}to{transform:none}}
     /* crew sheet: two columns so names, add row and totals all fit a short laptop window */
@@ -591,6 +590,6 @@
 <div class="toast" id="toast"></div>
 
 <script src="world.js?v=6"></script>
-<script type="module" src="app.js?v=92"></script>
+<script type="module" src="app.js?v=94"></script>
 </body>
 </html>
