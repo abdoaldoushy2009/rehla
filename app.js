@@ -3,7 +3,7 @@ import * as THREE from './three.module.min.js?v=3';
 /* ============ constants ============ */
 const RAD = Math.PI/180, DEG = 180/Math.PI, R = 1;
 const HOME0 = {lat:27.1809, lon:31.1837, label:'Assiut, Egypt'};
-const CRUISE = 850, TAXI = 30, BASE_REACH = 1600, STEP = 400, MIN_DIST = 250;
+const CRUISE = 850, TAXI = 30, BASE_REACH = 1600, STEP = 400, MIN_DIST = 400;
 const STORE = 'rehla.v1';
 
 /* ============ state ============ */
