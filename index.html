@@ -276,14 +276,26 @@
   .sheet .backdrop{position:absolute;inset:0;background:rgba(0,0,0,.35);
     -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
   /* every section is a full-screen surface: it slides up and covers the app */
+  html[data-theme="light"]{--page:#F2F2F7}
+  html[data-theme="dark"]{--page:#000}
+  html[data-theme="glass"]{--page:#0E1014}
   .sheet .body{position:absolute;inset:0;
-    background:var(--material);-webkit-backdrop-filter:blur(var(--blur)) saturate(var(--sat));
-    backdrop-filter:blur(var(--blur)) saturate(var(--sat));
+    background:var(--page,#F2F2F7);
     border-radius:0;display:flex;flex-direction:column;max-width:none;margin:0;
     animation:up .34s cubic-bezier(.32,.72,0,1);box-shadow:none}
   @keyframes up{from{transform:translateY(100%)}to{transform:none}}
-  .sheet header{display:flex;align-items:center;gap:10px;padding:18px 18px 10px}
-  .sheet header h2{margin:0;font-size:22px;font-weight:800;letter-spacing:-.02em}
+  .sheet header.bar{position:relative;display:flex;align-items:center;justify-content:center;
+    height:52px;padding:env(safe-area-inset-top) 12px 0;flex:none;
+    border-bottom:.5px solid transparent;transition:border-color .18s ease}
+  .sheet.scrolled header.bar{border-bottom-color:var(--sep)}
+  .sheet header.bar h2{margin:0;font-size:17px;font-weight:600;letter-spacing:-.01em;
+    opacity:0;transition:opacity .18s ease;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sheet.scrolled header.bar h2{opacity:1}
+  .sheet header.bar .done{position:absolute;right:6px;top:50%;transform:translateY(-50%);
+    background:none;border:0;color:var(--accent);font:inherit;font-size:17px;font-weight:600;
+    padding:0 10px;min-height:44px;cursor:pointer}
+  .sheet .content .ltitle{font-size:34px;font-weight:800;letter-spacing:-.03em;line-height:1.08;
+    margin:6px 4px 18px}
   .sheet .content{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 16px 40px}
 
   .list{display:flex;flex-direction:column;background:var(--surface);border-radius:var(--radius-group);overflow:hidden}
@@ -454,7 +466,7 @@
     .sheet .body{inset:0;width:auto;height:auto;max-width:none;border-radius:0;transform:none}
     .sheet .content{padding:0 0 48px}
     .sheet .content > *{max-width:640px;margin-left:auto;margin-right:auto}
-    .sheet header{max-width:640px;margin:0 auto;width:100%;padding:24px 24px 10px}
+    .sheet header.bar{max-width:640px;margin:0 auto;width:100%}
     @keyframes up{from{transform:translateY(100%)}to{transform:none}}
     /* crew sheet: two columns so names, add row and totals all fit a short laptop window */
     .sheet[data-kind="crew"] .body{height:auto;min-height:100%}
@@ -501,8 +513,8 @@
 <div class="sheet" id="sheet">
   <div class="backdrop" data-close="1"></div>
   <div class="body">
-    <header><h2 id="sheetTitle">All countries</h2><div class="grow"></div>
-      <button class="iconbtn" data-close="1">✕</button></header>
+    <header class="bar"><h2 id="sheetTitle">All countries</h2>
+      <button class="done" data-close="1">Done</button></header>
     <div class="content" id="sheetContent"></div>
   </div>
 </div>
@@ -511,6 +523,6 @@
 <div class="toast" id="toast"></div>
 
 <script src="world.js?v=6"></script>
-<script type="module" src="app.js?v=87"></script>
+<script type="module" src="app.js?v=88"></script>
 </body>
 </html>
