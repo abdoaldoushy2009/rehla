@@ -257,7 +257,11 @@
   .subjbar::-webkit-scrollbar{display:none}
   .subjbar{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 34px),transparent 100%);
     mask-image:linear-gradient(to right,#000 calc(100% - 34px),transparent 100%)}
-  .subjbar.at-end{-webkit-mask-image:none;mask-image:none}
+  .subjbar.mid{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 34px,#000 calc(100% - 34px),transparent 100%);
+    mask-image:linear-gradient(to right,transparent 0,#000 34px,#000 calc(100% - 34px),transparent 100%)}
+  .subjbar.at-end{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 34px);
+    mask-image:linear-gradient(to right,transparent 0,#000 34px)}
+  .subjbar.nofade{-webkit-mask-image:none;mask-image:none}
   .subjbar .subj{flex:none}
   .subj{border:0;background:var(--fill-2);color:var(--label-2);font-family:var(--font);
     font-size:15px;font-weight:500;padding:8px 14px;border-radius:99px;cursor:pointer;min-height:36px}
@@ -488,6 +492,6 @@
 <div class="toast" id="toast"></div>
 
 <script src="world.js?v=5"></script>
-<script type="module" src="app.js?v=61"></script>
+<script type="module" src="app.js?v=62"></script>
 </body>
 </html>
