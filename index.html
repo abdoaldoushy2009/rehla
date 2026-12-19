@@ -275,12 +275,13 @@
   .sheet.open{display:block}
   .sheet .backdrop{position:absolute;inset:0;background:rgba(0,0,0,.35);
     -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
-  .sheet .body{position:absolute;left:0;right:0;bottom:0;top:max(7vh,52px);
+  /* every section is a full-screen surface: it slides up and covers the app */
+  .sheet .body{position:absolute;inset:0;
     background:var(--material);-webkit-backdrop-filter:blur(var(--blur)) saturate(var(--sat));
     backdrop-filter:blur(var(--blur)) saturate(var(--sat));
-    border-radius:14px 14px 0 0;display:flex;flex-direction:column;max-width:560px;margin:0 auto;
-    animation:up .3s cubic-bezier(.32,.72,0,1);box-shadow:var(--shadow)}
-  @keyframes up{from{transform:translateY(30px);opacity:.4}to{transform:none;opacity:1}}
+    border-radius:0;display:flex;flex-direction:column;max-width:none;margin:0;
+    animation:up .34s cubic-bezier(.32,.72,0,1);box-shadow:none}
+  @keyframes up{from{transform:translateY(100%)}to{transform:none}}
   .sheet header{display:flex;align-items:center;gap:10px;padding:18px 18px 10px}
   .sheet header h2{margin:0;font-size:22px;font-weight:800;letter-spacing:-.02em}
   .sheet .content{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 16px 40px}
@@ -449,12 +450,14 @@
     .card{max-width:none;padding:22px 22px 18px;border-radius:22px}
     .timer{font-size:70px}
     .timer.small{font-size:48px}
-    .sheet .body{left:auto;right:24px;top:50%;bottom:auto;transform:translateY(-50%);
-      width:560px;height:min(78vh,760px);border-radius:20px;max-width:none}
-    @keyframes up{from{transform:translateY(calc(-50% + 24px));opacity:.4}to{transform:translateY(-50%);opacity:1}}
-    .sheet .body{animation:up .3s cubic-bezier(.32,.72,0,1)}
+    /* desktop too: the section takes the whole window, centred reading column */
+    .sheet .body{inset:0;width:auto;height:auto;max-width:none;border-radius:0;transform:none}
+    .sheet .content{padding:0 0 48px}
+    .sheet .content > *{max-width:640px;margin-left:auto;margin-right:auto}
+    .sheet header{max-width:640px;margin:0 auto;width:100%;padding:24px 24px 10px}
+    @keyframes up{from{transform:translateY(100%)}to{transform:none}}
     /* crew sheet: two columns so names, add row and totals all fit a short laptop window */
-    .sheet[data-kind="crew"] .body{height:auto;max-height:min(78vh,760px)}
+    .sheet[data-kind="crew"] .body{height:auto;min-height:100%}
     .sheet[data-kind="crew"] .content{padding:0 18px 16px}
     .sheet[data-kind="crew"] .notice{margin-top:0;margin-bottom:2px}
     .crewcols{display:grid;grid-template-columns:1fr 1fr;gap:0 22px;align-items:start}
@@ -508,6 +511,6 @@
 <div class="toast" id="toast"></div>
 
 <script src="world.js?v=6"></script>
-<script type="module" src="app.js?v=86"></script>
+<script type="module" src="app.js?v=87"></script>
 </body>
 </html>
