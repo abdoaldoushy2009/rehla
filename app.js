@@ -870,6 +870,7 @@ function openSheet(kind){
   if (kind === 'week')      sheetTitle.textContent = 'This week';
   if (kind === 'crew')      sheetTitle.textContent = 'Crew';
   if (kind === 'menu')      sheetTitle.textContent = 'Menu';
+  sheet.dataset.kind = kind;
   sheetContent.innerHTML = kind === 'countries' ? listHTML()
     : kind === 'passport' ? passportHTML()
     : kind === 'progress' ? progressHTML()
@@ -1085,16 +1086,22 @@ function crewHTML(){
       ${r.m.id === 'me' ? '' : `<button class="crewx" data-act="crewdel" data-id="${r.m.id}" aria-label="Remove ${r.m.name}">✕</button>`}
     </div>`).join('');
   return `<div class="notice">A crew on this device. Names are added here by hand and nothing leaves this phone. Flying together across different phones needs accounts and a server — that part is not built.</div>
-    <div class="sec">Crew</div>
-    ${list}
-    <div class="sec">Add someone</div>
-    <div class="crewadd"><input id="crewName" type="text" maxlength="16" placeholder="Their name" autocomplete="off">
-      <button class="btn primary" data-act="crewadd">Add</button></div>
-    <div class="sec">Crew totals</div>
-    <div class="stats3">
-      <div><b>${h(totalMs())}</b><span>hours together</span></div>
-      <div><b>${Object.keys(S.landed).length}</b><span>flights</span></div>
-      <div><b>${st.days}</b><span>day streak</span></div>
+    <div class="crewcols">
+      <div class="colA">
+        <div class="sec">Crew</div>
+        ${list}
+      </div>
+      <div class="colB">
+        <div class="sec">Add someone</div>
+        <div class="crewadd"><input id="crewName" type="text" maxlength="16" placeholder="Their name" autocomplete="off">
+          <button class="btn primary" data-act="crewadd">Add</button></div>
+        <div class="sec">Crew totals</div>
+        <div class="stats3">
+          <div><b>${h(totalMs())}</b><span>hours together</span></div>
+          <div><b>${Object.keys(S.landed).length}</b><span>flights</span></div>
+          <div><b>${st.days}</b><span>day streak</span></div>
+        </div>
+      </div>
     </div>
     <div class="formula">Pick who is flying on the country card before you start.<br>Everyone here flies the same globe and the same passport, on this device.<br>Reach ${fmtNum(S.reach)} km · ${Object.keys(S.landed).length} countries landed.</div>`;
 }
