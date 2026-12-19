@@ -284,7 +284,8 @@
     border-radius:0;display:flex;flex-direction:column;max-width:none;margin:0;
     animation:up .34s cubic-bezier(.32,.72,0,1);box-shadow:none}
   @keyframes up{from{transform:translateY(100%)}to{transform:none}}
-  .sheet header.bar{position:relative;display:flex;align-items:center;justify-content:center;
+  .sheet header.bar{background:transparent;border-radius:0;box-shadow:none;
+    position:relative;display:flex;align-items:center;justify-content:center;
     height:52px;padding:env(safe-area-inset-top) 12px 0;flex:none;
     border-bottom:.5px solid transparent;transition:border-color .18s ease}
   .sheet.scrolled header.bar{border-bottom-color:var(--sep)}
@@ -523,6 +524,6 @@
 <div class="toast" id="toast"></div>
 
 <script src="world.js?v=6"></script>
-<script type="module" src="app.js?v=88"></script>
+<script type="module" src="app.js?v=89"></script>
 </body>
 </html>
