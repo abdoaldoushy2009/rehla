@@ -385,7 +385,24 @@
     pointer-events:none;transition:opacity .25s,transform .25s;box-shadow:var(--shadow)}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(4px)}
   .formula{font-size:12px;color:var(--label-3);text-align:center;margin-top:12px;line-height:1.45}
-  .linkbtn{display:block;width:100%;margin-top:10px;background:none;border:none;color:var(--accent);
+  .crewrow{display:flex;align-items:center;gap:12px;background:var(--surface);border-radius:var(--radius-group);
+   padding:12px 14px;margin-bottom:8px}
+ .crewrow .nm{font-size:14.5px;font-weight:600;color:var(--label)}
+ .crewrow .nm em{font-style:normal;font-size:12px;font-weight:400;color:var(--label-3)}
+ .crewrow .meta{font-size:12px;color:var(--label-2);margin-top:2px}
+ .crewdot{width:12px;height:12px;border-radius:50%;flex:none}
+ .crewx{background:none;border:none;color:var(--label-3);font-size:15px;padding:6px 2px 6px 10px;cursor:pointer}
+ .crewadd{display:flex;gap:8px;margin-bottom:6px}
+ .crewadd input{flex:1;min-width:0;background:var(--fill-1);border:none;border-radius:12px;padding:12px 14px;
+   color:var(--label);font-size:15px;font-family:inherit}
+ .crewadd input::placeholder{color:var(--label-3)}
+ .crewadd .btn{width:auto;padding:0 20px;flex:none}
+ .whofly{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+ .wf-label{font-size:12px;color:var(--label-3);margin-right:2px}
+ .wfchip{background:var(--fill-1);border:none;border-radius:999px;padding:7px 13px;font-size:13px;
+   color:var(--label-2);font-family:inherit;cursor:pointer}
+ .wfchip.on{color:#fff;background:var(--c);font-weight:600}
+ .linkbtn{display:block;width:100%;margin-top:10px;background:none;border:none;color:var(--accent);
    font-size:13px;font-weight:500;padding:8px 0;cursor:pointer;font-family:inherit}
  .examrow{display:flex;align-items:center;gap:12px;margin-top:12px;padding-top:12px;border-top:.5px solid var(--sep)}
  .examrow .nm{font-size:14px;font-weight:600;color:var(--label)}
@@ -447,6 +464,6 @@
 <div class="toast" id="toast"></div>
 
 <script src="world.js?v=5"></script>
-<script type="module" src="app.js?v=55"></script>
+<script type="module" src="app.js?v=56"></script>
 </body>
 </html>
