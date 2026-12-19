@@ -1606,6 +1606,8 @@ function mergeProgress(local, remote){
   }
   sess.sort((p, q) => p.t - q.t);
   out.sessions = sess;
+  const pa = a.profile || {}, pb = b.profile || {};
+  out.profile = { name: pa.name || pb.name || '', photo: pa.photo || pb.photo || '' };
   out.home = a.home || b.home;
   out.start = a.start || b.start;
   out.goal = a.goal || b.goal;
@@ -1757,7 +1759,7 @@ function wireProfilePhoto(){
 /* 512px square, centre crop, JPEG — small enough to keep in the account, big
    enough to read at 84px and in a friend list later. */
 function shrinkImage(file, size){
-  size = size || 512;
+  size = size || 384;
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
@@ -1768,7 +1770,7 @@ function shrinkImage(file, size){
         const g = c.getContext('2d');
         const s = Math.min(img.width, img.height) || size;
         g.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
-        resolve(c.toDataURL('image/jpeg', 0.86));
+        resolve(c.toDataURL('image/jpeg', 0.82));
       }catch(e){ reject(e); }
       finally{ URL.revokeObjectURL(url); }
     };
@@ -1785,24 +1787,22 @@ async function takePhoto(file){
   try{ dataUrl = await shrinkImage(file); }
   catch(e){ toast('Could not read that photo'); return; }
   PHOTO_NOTE = '';
-  let stored = dataUrl;
+  S.profile = S.profile || {};
+  S.profile.photo = dataUrl;      // small enough to live with the account record
+  save();
   const u = ACCOUNT.user;
   if (u){
     try{
       const m = await loadAuth();
-      const url = await m.uploadPhoto(u.uid, dataUrl);
-      if (url) stored = url;
+      await m.push(u.uid, S);
+      ACCOUNT.sync = 'ok';
     }catch(e){
-      PHOTO_NOTE = 'The photo is saved on this device only. The upload to your account failed: ' +
-        (e && e.message ? e.message : e) + '. It is not lost — it goes to the account once storage accepts it.';
+      ACCOUNT.sync = 'fail';
+      PHOTO_NOTE = 'The photo is on this device, but it did not reach the account: ' + syncReason(e) + '.';
     }
   }
-  S.profile = S.profile || {};
-  S.profile.photo = stored;
-  save();
-  if (u){ try{ const m = await loadAuth(); await m.push(u.uid, S); }catch(e){} }
   openSheet('profile');
-  toast(u && stored !== dataUrl ? 'Photo saved to your account' : 'Photo saved on this device');
+  toast(u && ACCOUNT.sync === 'ok' ? 'Photo saved to your account' : 'Photo saved on this device');
 }
 
 async function removePhoto(){
@@ -1812,10 +1812,7 @@ async function removePhoto(){
   save();
   PHOTO_NOTE = '';
   const u = ACCOUNT.user;
-  if (u){
-    try{ const m = await loadAuth(); await m.push(u.uid, S); }catch(e){}
-    if (/^https:/.test(old)){ try{ const m = await loadAuth(); await m.deletePhoto(u.uid); }catch(e){} }
-  }
+  if (u){ try{ const m = await loadAuth(); await m.push(u.uid, S); }catch(e){} }
   openSheet('profile');
   toast('Photo removed');
 }
