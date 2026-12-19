@@ -7,8 +7,9 @@ const CRUISE = 850, TAXI = 30, BASE_REACH = 1600, STEP = 400, MIN_DIST = 250;
 const STORE = 'rehla.v1';
 
 /* ============ state ============ */
-const fresh = () => ({home:{...HOME0}, landed:{}, reach:BASE_REACH, flights:0, sessions:[], partial:{},
-                      daily:null, active:null, streak:0, lastDay:null});
+const SUBJECTS = ['Math','English','Physics','Chemistry','Biology','Arabic','History','CS','Other'];
+const fresh = () => ({home:{...HOME0}, landed:{}, reach:BASE_REACH, flights:0, sessions:[], partial:{}, subject:'General',
+                      daily:null, active:null, streak:0, lastDay:null, bestStreak:0});
 let S = (()=>{ try{ const r = localStorage.getItem(STORE); return r ? Object.assign(fresh(), JSON.parse(r)) : fresh(); }catch(e){ return fresh(); } })();
 const save = ()=>{ try{ localStorage.setItem(STORE, JSON.stringify(S)); }catch(e){} };
 
@@ -472,6 +473,7 @@ function renderPanel(){
       ${!isLanded && reachable ? `<div class="sub" style="margin-top:2px">Start now, land at ${clock12(new Date(Date.now() + c.mins*60000))}</div>` : ''}
       ${part > 0 && !isLanded ? `<div class="bar"><i style="width:${Math.min(100, part/(c.mins*60000)*100).toFixed(1)}%"></i></div>` : ''}
       <div class="sub">${isLanded ? 'Already in your passport' : reachable ? 'Study time for this flight' : 'Beyond your reach'}</div>
+      ${!isLanded && reachable ? `<div class="subjbar">${SUBJECTS.map(x => `<button class="subj ${S.subject===x?'on':''}" data-act="sub" data-sub="${x}">${x}</button>`).join('')}</div>` : ''}
       <div class="row" style="margin-top:14px">
         ${isLanded
           ? `<button class="btn ghost grow" data-act="close">Pick another country</button>`
@@ -531,7 +533,8 @@ function beginFlight(id){
   }
   if (S.daily && S.daily.id === id && S.daily.date === dayKey() && S.daily.state === 'open') S.daily.state = 'started';
   sel = c;
-  S.active = {id, startedAt: Date.now(), base: S.partial[id] || 0, running: true, target: c.mins * 60000};
+  S.active = {id, startedAt: Date.now(), base: S.partial[id] || 0, running: true, target: c.mins * 60000, sub: S.subject || 'General'};
+  askNotify();
   save(); requestFreeze(); render();
 }
 function pauseFlight(){
@@ -543,7 +546,7 @@ function commit(a){
   const delta = Math.max(0, e - (a.base || 0));
   if (delta > 500){
     S.partial[a.id] = (S.partial[a.id] || 0) + delta;
-    S.sessions.push({t: Date.now(), ms: delta, id: a.id});
+    S.sessions.push({t: Date.now(), ms: delta, id: a.id, sub: a.sub || 'General'});
     a.base = S.partial[a.id]; a.startedAt = Date.now();
   }
   return delta;
@@ -564,15 +567,54 @@ function land(){
   commit(a);
   S.active = null;
   if (c){
-    S.landed[c.id] = {at: Date.now(), mins: c.mins, km: c.dist};
+    S.landed[c.id] = {at: Date.now(), mins: c.mins, km: c.dist, sub: a.sub || 'General'};
     delete S.partial[c.id];
     S.reach += STEP; S.flights++;
     if (S.daily && S.daily.id === c.id && S.daily.date === dayKey()){ S.streak++; S.daily.state = 'done'; }
     sel = c;
   }
   save(); releaseFreeze(); render();
-  if (c) showArrival(c);
+  if (c){ notify('You landed in ' + c.en, fmtDur(c.mins) + ' studied. Reach is now ' + fmtNum(S.reach) + ' km.'); showArrival(c); }
   if (navigator.vibrate) navigator.vibrate([30, 60, 30]);
+}
+
+/* ============ notifications ============ */
+async function askNotify(){
+  try{
+    if (!('Notification' in window)) return false;
+    if (Notification.permission === 'granted') return true;
+    if (Notification.permission === 'denied') return false;
+    const p = await Notification.requestPermission();
+    return p === 'granted';
+  }catch(e){ return false; }
+}
+function notify(title, body){
+  try{ if ('Notification' in window && Notification.permission === 'granted') new Notification(title, {body, tag:'rehla'}); }catch(e){}
+}
+
+/* ============ achievements ============ */
+function achievements(){
+  const out = [];
+  const ids = Object.keys(S.landed);
+  if (!ids.length) return out;
+  let longest = null, most = null;
+  for (const id of ids){
+    const c = byId.get(id); if (!c) continue;
+    const l = S.landed[id];
+    if (!longest || l.mins > longest.mins) longest = {c, mins: l.mins};
+    const spent = (S.sessions || []).filter(x => x.id === id).reduce((a, x) => a + x.ms, 0);
+    const total = spent + (S.partial[id] || 0);
+    if (!most || total > most.ms) most = {c, ms: total};
+  }
+  if (longest) out.push({t:'Longest flight', v:`${longest.c.en} · ${fmtDur(longest.mins)}`});
+  if (most && most.ms > 0) out.push({t:'Most studied', v:`${most.c.en} · ${(most.ms/3600000).toFixed(1)} h`});
+  out.push({t:'Countries landed', v:String(ids.length)});
+  if (S.streak > 0) out.push({t:'Best streak', v:`${Math.max(S.streak, S.bestStreak || 0)} days`});
+  const regs = {};
+  for (const c of C){ const r = regs[c.reg] = regs[c.reg] || {t:0,d:0}; r.t++; if (S.landed[c.id]) r.d++; }
+  const done = Object.entries(regs).filter(([k,v]) => v.d === v.t).map(([k]) => k);
+  if (done.length) out.push({t:'Continent cleared', v:done.join(', ')});
+  return out;
 }
 
 /* ============ freeze (honest) ============ */
@@ -596,6 +638,11 @@ document.addEventListener('visibilitychange', async () => {
     if (S.active && S.active.running){ try{ wakeLock = await navigator.wakeLock.request('screen'); }catch(e){} }
   } else if (S.active && S.active.running){
     leftDuringFlight = true;
+    const a = S.active, c = byId.get(a.id);
+    if (c){
+      const left = Math.max(0, a.target - elapsed());
+      notify('Still flying to ' + c.en, fmtDur(Math.ceil(left/60000)) + ' left. The clock keeps running.');
+    }
   }
 });
 let leftDuringFlight = false;
@@ -662,6 +709,15 @@ function dayMap(){
   if (S.active && S.active.running) m[k0] = (m[k0] || 0) + Math.max(0, elapsed() - (S.active.base || 0));
   return m;
 }
+function subjectBars(){
+  const map = {};
+  for (const x of S.sessions || []){ const k = x.sub || 'General'; map[k] = (map[k] || 0) + x.ms; }
+  const entries = Object.entries(map).sort((a,b) => b[1] - a[1]);
+  if (!entries.length) return '<div class="sub" style="margin:4px 2px 8px">No flights yet.</div>';
+  const max = Math.max(...entries.map(e => e[1]));
+  return entries.map(([k,v]) => `<div class="prog"><div class="top"><b>${k}</b><span>${(v/3600000).toFixed(1)} h</span></div>
+    <div class="track"><i style="width:${(v/max*100).toFixed(1)}%"></i></div></div>`).join('');
+}
 function progressHTML(){
   const map = dayMap(), today = new Date(), todayK = dayKey(today);
   const total = C.length, done = Object.keys(S.landed).length;
@@ -688,6 +744,10 @@ function progressHTML(){
     </div>
     <div class="sec">Last 14 days</div>
     <div class="chart">${bars}</div>
+    <div class="sec">By subject</div>
+    ${subjectBars()}
+    <div class="sec">Achievements</div>
+    <div class="ach">${achievements().map(x => `<div><b>${x.t}</b><span>${x.v}</span></div>`).join('')}</div>
     <div class="sec">Continents</div>
     ${rbars}
     <div class="formula">${h(totalMs())} h studied · ${S.flights} flights · ${done} countries<br>Reach ${fmtNum(S.reach)} km — every landing adds ${STEP} km.</div>`;
@@ -753,6 +813,7 @@ document.addEventListener('click', e => {
     if (a === 'pause') return pauseFlight();
     if (a === 'resume') return resumeFlight();
     if (a === 'abort') return abortFlight();
+    if (a === 'sub'){ S.subject = actEl.dataset.sub; save(); renderPanel(); return; }
     if (a === 'close'){ sel = null; render(); return; }
     if (a === 'list') return openSheet('countries');
     if (a === 'passport') return openSheet('passport');
