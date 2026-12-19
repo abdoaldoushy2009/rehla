@@ -152,11 +152,32 @@ let sel = null, hover = null;
 const stateOf = c => S.landed[c.id] ? 'landed' : (sel && c.id === sel.id) ? 'sel'
                     : (c.dist <= S.reach) ? 'avail' : 'locked';
 const COL = {
-  locked: {fill:'rgba(84,176,202,0.85)', line:'rgba(150,226,248,0.32)'},
-  avail:  {fill:'rgba(226,252,255,1)', line:'rgba(255,255,255,1)'},
-  landed: {fill:'rgba(255,200,97,0.98)',  line:'rgba(255,232,180,0.95)'},
-  sel:    {fill:'rgba(255,255,255,1)',    line:'rgba(255,255,255,1)'}
+  locked: {fill:'rgba(40,62,80,0.96)',   line:'rgba(96,138,164,0.40)'},
+  avail:  {fill:'rgba(196,246,255,1)',   line:'rgba(255,255,255,1)'},
+  landed: {fill:'rgba(255,196,90,1)',    line:'rgba(255,236,190,1)'},
+  sel:    {fill:'rgba(255,255,255,1)',   line:'rgba(255,255,255,1)'}
 };
+const flagCache = new Map();
+let drawTimer = null;
+const scheduleDraw = () => { clearTimeout(drawTimer); drawTimer = setTimeout(() => drawEarth(), 80); };
+function ensureFlag(c){
+  if (flagCache.has(c.id)) return flagCache.get(c.id);
+  flagCache.set(c.id, null);
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => { flagCache.set(c.id, img); scheduleDraw(); };
+  img.onerror = () => { flagCache.set(c.id, null); };
+  img.src = `https://flagcdn.com/w320/${c.c2.toLowerCase()}.png`;
+  return null;
+}
+function pathFor(c){
+  tctx.beginPath();
+  for (const poly of c.g) for (const ring of poly){
+    tctx.moveTo(px(ring[0]), py(ring[1]));
+    for (let i = 2; i < ring.length; i += 2) tctx.lineTo(px(ring[i]), py(ring[i+1]));
+    tctx.closePath();
+  }
+}
 const px = (lon) => (lon + 180) / 360 * texCanvas.width;
 const py = (lat) => (90 - lat) / 180 * texCanvas.height;
 
@@ -177,12 +198,24 @@ function drawEarth(){
 
   const order = {locked:0, avail:1, landed:2, sel:3};
   const draw = (c, st) => {
-    tctx.beginPath();
-    for (const poly of c.g) for (const ring of poly){
-      tctx.moveTo(px(ring[0]), py(ring[1]));
-      for (let i = 2; i < ring.length; i += 2) tctx.lineTo(px(ring[i]), py(ring[i+1]));
-      tctx.closePath();
+    if (st === 'landed'){
+      const img = flagCache.get(c.id) || ensureFlag(c);
+      if (img){
+        pathFor(c);
+        tctx.save(); tctx.clip();
+        const b = c.bbox;
+        const x0 = px(b.x0), x1 = px(b.x1), y0 = py(b.y1), y1 = py(b.y0);
+        const bw = Math.max(1, x1 - x0), bh = Math.max(1, y1 - y0);
+        const k = Math.max(bw / img.width, bh / img.height);
+        const w = img.width * k, h = img.height * k;
+        tctx.drawImage(img, x0 + (bw - w) / 2, y0 + (bh - h) / 2, w, h);
+        tctx.restore();
+        pathFor(c);
+        tctx.strokeStyle = 'rgba(255,236,190,0.95)'; tctx.lineWidth = 2.4; tctx.stroke();
+        return;
+      }
     }
+    pathFor(c);
     tctx.fillStyle = COL[st].fill;
     if (st === 'sel'){ tctx.shadowColor = 'rgba(90,240,255,0.95)'; tctx.shadowBlur = 22; }
     tctx.fill('evenodd');
@@ -193,6 +226,8 @@ function drawEarth(){
   const buckets = {locked:[], avail:[], landed:[], sel:[]};
   for (const c of C) buckets[stateOf(c)].push(c);
   for (const st of ['locked','avail','landed','sel']) for (const c of buckets[st]) draw(c, st);
+  tctx.fillStyle = '#03070e';
+  tctx.fillRect(0, 0, W, 7); tctx.fillRect(0, H - 7, W, 7);
   tex.needsUpdate = true;
 }
 
@@ -741,6 +776,7 @@ $('btnMenu').addEventListener('click', () => openSheet('menu'));
 
 /* ============ boot ============ */
 prepare();
+Object.keys(S.landed).forEach(id => { const c = byId.get(id); if (c) ensureFlag(c); });
 faceHome();
 resize();
 render();
