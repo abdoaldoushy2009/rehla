@@ -152,8 +152,8 @@ let sel = null, hover = null;
 const stateOf = c => S.landed[c.id] ? 'landed' : (sel && c.id === sel.id) ? 'sel'
                     : (c.dist <= S.reach) ? 'avail' : 'locked';
 const COL = {
-  locked: {fill:'rgba(120,214,236,0.92)', line:'rgba(190,245,255,0.55)'},
-  avail:  {fill:'rgba(196,246,255,0.98)', line:'rgba(255,255,255,0.95)'},
+  locked: {fill:'rgba(84,176,202,0.85)', line:'rgba(150,226,248,0.32)'},
+  avail:  {fill:'rgba(226,252,255,1)', line:'rgba(255,255,255,1)'},
   landed: {fill:'rgba(255,200,97,0.98)',  line:'rgba(255,232,180,0.95)'},
   sel:    {fill:'rgba(255,255,255,1)',    line:'rgba(255,255,255,1)'}
 };
@@ -356,12 +356,12 @@ function resize(){
   camera.updateProjectionMatrix();
   const panelH = Math.min(300, h * 0.34), headH = 54;
   const cw = Math.min(w, document.documentElement.clientWidth || w);
-  const D = Math.min(cw * 0.98, Math.max(200, h * 0.66));
+  const D = Math.min(cw * 0.94, Math.max(200, h * 0.62));
   const half = camera.fov * Math.PI / 360;
   const tanA = (D / 2) / (h / 2) * Math.tan(half);
   baseZ = 1 / Math.sin(Math.atan(tanA));
   camera.position.z = baseZ;
-  const centerY = headH + (h - panelH - headH) * 0.52;
+  const centerY = headH + (h - panelH - headH) * 0.47;
   const offsetPx = h / 2 - centerY;
   world.position.y = offsetPx * (2 * Math.tan(half) * baseZ) / h;
   camera.updateProjectionMatrix();
