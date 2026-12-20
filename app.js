@@ -456,8 +456,11 @@ const scrubExcluded = () => {
 };
 /* the raw country whose outline holds this point, from the full data set */
 const rawCountryId = (lat, lon) => {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  const G = geomTable();
   for (const raw of window.WORLD_COUNTRIES){
-    const bb = bbox(raw.g);
+    const g = G[raw.id];
+    const bb = g ? {x0:g[0], x1:g[1], y0:g[2], y1:g[3]} : bbox(raw.g);
     if (lon < bb.x0 - 1 || lon > bb.x1 + 1) continue;
     if (lat < bb.y0 - 1 || lat > bb.y1 + 1) continue;
     if (contains({g: raw.g}, lat, lon)) return raw.id;
@@ -468,16 +471,53 @@ const rawCountryId = (lat, lon) => {
    they take off from where he is */
 const origin = () => S.start || S.home;
 const startIsChosen = () => !!(S.start && S.start.id);
+/* a point is usable only when it really has coordinates: a saved start or home
+   with a missing or broken lat/lon turns every distance into NaN, which empties
+   the whole country list and leaves the globe with nothing to draw */
+const goodPoint = p => !!p && Number.isFinite(p.lat) && Number.isFinite(p.lon)
+  && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180;
+/* outlines are expensive to measure (a few hundred thousand points). Measure
+   them once, keep the result in the browser, and reuse it on every later visit. */
+const GEOM_KEY = 'rehla.geom.v1';
+let GEOM = null;
+function geomTable(){
+  if (GEOM) return GEOM;
+  try{
+    const raw = localStorage.getItem(GEOM_KEY);
+    if (raw){
+      const o = JSON.parse(raw);
+      if (o && o.n === window.WORLD_COUNTRIES.length && o.t){ GEOM = o.t; return GEOM; }
+    }
+  }catch(e){}
+  const t = {};
+  for (const c of window.WORLD_COUNTRIES){
+    if (!Number.isFinite(c.lat) || !Number.isFinite(c.lon)) continue;
+    const bb = bbox(c.g);
+    if (![bb.x0, bb.x1, bb.y0, bb.y1].every(Number.isFinite)) continue;
+    const a = shapeAreaKm2(c.g);
+    t[c.id] = [bb.x0, bb.x1, bb.y0, bb.y1, Number.isFinite(a) ? a : 0];
+  }
+  GEOM = t;
+  try{ localStorage.setItem(GEOM_KEY, JSON.stringify({ n: window.WORLD_COUNTRIES.length, t })); }catch(e){}
+  return t;
+}
 const prepare = () => {
+  if (!goodPoint(S.home)) S.home = { ...HOME0 };
+  if (S.start && !goodPoint(S.start)) S.start = null;
   const H = origin();
   // where he really is is never a destination, even when the start is somewhere else
   const homeId = rawCountryId(S.home.lat, S.home.lon);
+  const G = geomTable();
   C = window.WORLD_COUNTRIES.map(c => {
+    const g = G[c.id];
+    if (!g) return null;
     const d = gc(H, {lat:c.lat, lon:c.lon});
-    const area = shapeAreaKm2(c.g);
-    return Object.assign({}, c, {dist: Math.round(d), mins: flightMin(d), bbox: bbox(c.g),
+    if (!Number.isFinite(d)) return null;
+    const area = g[4];
+    return Object.assign({}, c, {dist: Math.round(d), mins: flightMin(d),
+      bbox: {x0:g[0], x1:g[1], y0:g[2], y1:g[3]},
       area, bonus: 130 * (1 - Math.min(1, Math.sqrt(area) / 700))});
-  }).filter(c => c.dist >= MIN_DIST
+  }).filter(c => c && Number.isFinite(c.dist) && c.dist >= MIN_DIST
       && !EXCLUDED.has(String(c.id || '').toUpperCase())
       && !EXCLUDED.has(String(c.c2 || '').toUpperCase())
       && !(homeId && c.id === homeId));
@@ -1650,6 +1690,8 @@ function listHTML(){
   const far = C.filter(c => !S.landed[c.id] && c.dist > S.reach && fits(c));
   const chip = (v, label) => `<button data-act="listmax" data-v="${v}" class="${cap === v ? 'on' : ''}">${label}</button>`;
   const seg = `<div class="seg" style="margin:2px 0 10px">${chip(0,'All')}${chip(30,'30 min')}${chip(60,'1 hour')}${chip(120,'2 hours')}</div>`;
+  if (!C.length) return seg + `<div class="loadrows"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="empty">Loading the countries…</div>`;
   if (!avail.length && !landed.length && !far.length)
     return seg + `<div class="empty">Nothing fits ${cap} minutes. Raise the filter or study longer.</div>`;
   const soonest = far.slice().sort((a,b) => a.dist - b.dist)[0];
@@ -3778,6 +3820,13 @@ initAds();
 render();
 loadVisits();
 requestAnimationFrame(animate);
+/* the map has been drawn: take the loading screen away */
+requestAnimationFrame(() => {
+  const b = document.getElementById('boot');
+  if (!b) return;
+  b.classList.add('gone');
+  setTimeout(() => { try{ b.remove(); }catch(e){} }, 420);
+});
 // accounts are loaded lazily so a blocked CDN can never stop the app from flying
 loadAuth().then(m => { m.init(); m.onUser(u => {
     /* only offer the form once the auth layer has really answered, so a signed-in
