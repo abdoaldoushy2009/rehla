@@ -2414,6 +2414,36 @@ function countryHTML(){
     Facts are structural and sourced from the country data; where one is missing it is left out.</div>`;
 }
 
+/* ============ ads ============
+   AdSense needs his own account, an approved site and a publisher ID.
+   Nothing loads until AD_CLIENT holds one, so the app is unchanged today
+   and switches on the moment he pastes it in. */
+const AD_CLIENT = '';                                  /* e.g. 'ca-pub-1234567890123456' */
+const AD_SLOTS = { board: '', countries: '' };         /* optional numeric slot ids */
+let ADS_READY = false;
+function adsOn(){ return !!AD_CLIENT; }
+function initAds(){
+  if (!adsOn() || ADS_READY) return;
+  ADS_READY = true;
+  const s = document.createElement('script');
+  s.async = true; s.crossOrigin = 'anonymous';
+  s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(AD_CLIENT);
+  document.head.appendChild(s);
+}
+function adSlot(name){
+  if (!adsOn()) return '';
+  return `<div class="adbox"><span class="adlabel">Ad</span>
+    <ins class="adsbygoogle" style="display:block" data-ad-client="${AD_CLIENT}"
+      ${AD_SLOTS[name] ? `data-ad-slot="${AD_SLOTS[name]}"` : ''} data-ad-format="auto" data-full-width-responsive="true"></ins></div>`;
+}
+function pushAds(){
+  if (!adsOn()) return;
+  for (const el of document.querySelectorAll('ins.adsbygoogle')){
+    if (el.getAttribute('data-adsbygoogle-status')) continue;
+    try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch(e){}
+  }
+}
+
 /* ============ the scoreboard: the app's first screen ============
    Every number here is computed from what he actually did in Rehla.
    Water and sleep are the only two he fills himself. */
@@ -2532,7 +2562,9 @@ function boardHTML(){
       <div class="bsleep"><b>${sleep != null ? Number(sleep).toFixed(1) : '-'}</b><span>hours last night</span></div>
       <div class="brow2"><input id="sleepIn" type="number" min="0" max="16" step="0.5" inputmode="decimal" value="${sleep != null ? sleep : ''}" placeholder="e.g. 7.5" aria-label="Hours slept last night"><span>h</span></div></div>
     <div class="bcard"><div class="bsub">Subjects</div>${radarSVG()}</div>
-  </div>`;
+    ${adSlot('board')}
+  </div>
+  <div class="bfoot2">Rehla keeps your progress in your account. <a href="privacy.html">Privacy</a></div>`;
 }
 function todayMsLine(wk, k){
   const d = wk.find(x => x.k === k);
@@ -2545,6 +2577,7 @@ function renderBoard(){
   if (p) p.hidden = VIEW === 'board';   /* the board is a whole screen, not a card over the map */
   if (el.hidden) return;
   el.innerHTML = boardHTML();
+  pushAds();
 }
 function navHTML(){
   /* The phone's island: the same five destinations the desktop capsule carries,
@@ -2557,6 +2590,7 @@ function navHTML(){
     ['crew','Crew', 'Fly together on this device', String(crewList().length)],
     ['listen','Listen', 'Any YouTube link, playing while you fly', S.listen ? 'on' : ''],
     ['habits','Habits', habList().length ? `${habList().length} habits, ${habTick()} ticks this month` : 'Your own habits, day by day', habOverall() + '%'],
+    ['privacy','Privacy', 'What Rehla stores and what it does not', ''],
     ['account','Account', ACCOUNT.user ? (ACCOUNT.user.email || ACCOUNT.user.displayName || 'signed in') : 'Save your progress and keep it on every device', ACCOUNT.user ? (ACCOUNT.sync === 'ok' ? 'saved' : 'not saving') : 'guest']
   ];
   return `<div class="list" style="margin-top:6px">` + rows.map(([to,nm,meta,tag]) =>
@@ -3357,7 +3391,10 @@ document.addEventListener('click', e => {
       return;
     }
     if (a === 'account'){ openSheet('account'); return; }
-    if (a === 'go'){ openSheet(actEl.dataset.to); return; }
+    if (a === 'go'){
+      if (actEl.dataset.to === 'privacy'){ location.href = 'privacy.html'; return; }
+      openSheet(actEl.dataset.to); return;
+    }
     if (a === 'countryinfo'){ if (sel) openSheet('country'); return; }
     if (a === 'gcreate'){
       const box = $('groupName');
@@ -3724,6 +3761,7 @@ try{
 if (S.theme && S.theme !== document.documentElement.dataset.theme) applyTheme(S.theme, false);
 faceHome();
 resize();
+initAds();
 render();
 requestAnimationFrame(animate);
 // accounts are loaded lazily so a blocked CDN can never stop the app from flying
