@@ -198,6 +198,63 @@
   .navdesk::-webkit-scrollbar{display:none}
   /* the phone has no room for five words beside the mark: one hamburger holds
      the same five destinations the desktop island carries, nothing shrunk */
+  /* ---- the scoreboard: the app's first screen ---- */
+  .board{position:fixed;inset:0;z-index:10;overflow-y:auto;-webkit-overflow-scrolling:touch;
+         background:var(--page);padding:calc(env(safe-area-inset-top) + 58px) 12px calc(env(safe-area-inset-bottom) + 28px)}
+  .bhead{padding:6px 4px 12px}
+  .bhead h1{margin:0;font-size:26px;font-weight:800;letter-spacing:-.03em;color:var(--label)}
+  .bhead p{margin:3px 0 0;font-size:12.5px;color:var(--label-3)}
+  .bgrid{display:grid;grid-template-columns:1fr;gap:10px}
+  .bcard{background:var(--surface);border-radius:18px;padding:14px;min-width:0}
+  .bsub{font-size:11.5px;font-weight:700;letter-spacing:.02em;color:var(--label-3);margin-bottom:10px}
+  .bfoot{margin-top:10px;font-size:11.5px;color:var(--label-3)}
+  .bring{position:relative;width:100%;display:flex;justify-content:center}
+  .bring svg{width:116px;height:116px;display:block}
+  .bring-n{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .bring-n b{font-size:25px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--label)}
+  .bring-n span{font-size:10.5px;color:var(--label-3)}
+  .bstrip-card{display:flex;gap:10px;align-items:center}
+  .bstat{flex:1;text-align:center;padding:4px 0}
+  .bstat b{display:block;font-size:25px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--label)}
+  .bstat span{display:block;font-size:11px;color:var(--label-3);margin-top:2px}
+  .btoday{display:flex;flex-direction:column}
+  .brow{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:.5px solid var(--sep)}
+  .brow:first-child{border-top:0}
+  .bdot{width:20px;height:20px;border-radius:50%;border:1.6px solid var(--c,var(--fill-1));background:transparent;flex:none;padding:0}
+  .bdot.on{background:var(--c);border-color:var(--c)}
+  .bdot[disabled]{opacity:.55}
+  .bname{flex:1;font-size:13.5px;color:var(--label);font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bname em{font-style:normal;font-size:9.5px;font-weight:700;letter-spacing:.06em;color:var(--label-3);text-transform:uppercase;margin-left:6px}
+  .bstreak{font-size:12.5px;font-weight:700;color:var(--label-3);font-variant-numeric:tabular-nums}
+  .bempty{font-size:12.5px;color:var(--label-3);padding:6px 0}
+  .wboard{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+  .wcol{min-width:0}
+  .wday{font-size:10px;font-weight:700;color:var(--label-3);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px;display:flex;justify-content:space-between;gap:3px}
+  .wday i{font-style:normal;font-weight:600;opacity:.7}
+  .wcol.now .wday{color:var(--accent)}
+  .wcard{background:var(--fill-1);border-radius:9px;padding:6px;margin-bottom:4px}
+  .wcard b{display:block;font-size:10.5px;font-weight:700;color:var(--label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wcard span{display:block;font-size:9.5px;color:var(--label-3);margin-top:1px}
+  .wempty{font-size:10px;color:var(--label-3);opacity:.5}
+  .wmore{font-size:9.5px;color:var(--label-3);font-weight:600}
+  .bnums{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .bnums b{display:block;font-size:19px;font-weight:800;letter-spacing:-.02em;color:var(--label);font-variant-numeric:tabular-nums}
+  .bnums span{font-size:10.5px;color:var(--label-3)}
+  .bwater b{font-size:24px;font-weight:800;color:var(--label);font-variant-numeric:tabular-nums}
+  .bwater b span{font-size:14px;color:var(--label-3);font-weight:600}
+  .glasses{display:flex;gap:5px;margin:8px 0 2px}
+  .glass{width:100%;height:22px;border-radius:4px 4px 7px 7px;background:var(--fill-1);border:1px solid var(--sep)}
+  .glass.on{background:rgba(10,132,255,.55);border-color:transparent}
+  .bbtns{display:flex;gap:8px;margin-top:10px}
+  .bbtn{flex:1;border:0;border-radius:11px;padding:9px 10px;font:inherit;font-size:12.5px;font-weight:700;color:#fff;background:var(--accent)}
+  .bbtn.ghost{background:var(--fill-1);color:var(--label)}
+  .bsleep b{font-size:24px;font-weight:800;color:var(--label);font-variant-numeric:tabular-nums}
+  .bsleep span{display:block;font-size:11px;color:var(--label-3)}
+  .brow2{display:flex;align-items:center;gap:6px;margin-top:8px}
+  .brow2 input{flex:1;min-width:0;border:0;border-radius:10px;background:var(--fill-1);padding:9px 11px;font:inherit;font-size:14px;color:var(--label)}
+  .brow2 span{font-size:12px;color:var(--label-3)}
+  .bradar{width:100%;max-width:230px;display:block;margin:0 auto}
+
   @media (max-width:460px){
     .hud{gap:6px;padding:5px 6px 5px 10px}
     .brand b{display:none}
@@ -688,6 +745,12 @@
     .timer{font-size:70px}
     .timer.small{font-size:48px}
     /* desktop too: the section takes the whole window, centred reading column */
+    /* the scoreboard spreads into columns like the reference, in our own colours */
+    .board{padding:calc(env(safe-area-inset-top) + 72px) max(24px, calc((100% - 1180px) / 2)) 44px}
+    .bgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+    .bhead h1{font-size:30px}
+    .bwide{grid-column:span 4}
+    .byear{grid-column:span 2}
     .sheet .body{inset:0;width:auto;height:auto;max-width:none;border-radius:0;transform:none}
     .sheet .content{padding:0 max(24px, calc((100% - 640px) / 2)) 48px}
     .sheet header.bar{max-width:640px;margin:0 auto;width:100%}
@@ -860,8 +923,10 @@
 <div class="vignette"></div>
 
 <div class="hud">
-  <button class="brand" id="navHome" data-nav="home" aria-label="Rehla"><span class="bmark" aria-hidden="true"><svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" fill="none"><path d="M134 52c5 42-1 72-21 90-14 13-36 14-51 4" stroke="currentColor" stroke-width="33" stroke-linecap="round" stroke-linejoin="round"/></svg></span><b>Rehla</b></button>
+  <button class="brand" id="navHome" data-nav="board" aria-label="Rehla"><span class="bmark" aria-hidden="true"><svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" fill="none"><path d="M134 52c5 42-1 72-21 90-14 13-36 14-51 4" stroke="currentColor" stroke-width="33" stroke-linecap="round" stroke-linejoin="round"/></svg></span><b>Rehla</b></button>
   <nav class="navdesk" aria-label="Sections">
+    <button class="nlink" data-nav="board">Board</button>
+    <button class="nlink" data-nav="globe">Map</button>
     <button class="nlink" data-nav="countries">Countries</button>
     <button class="nlink" data-nav="passport">Passport</button>
     <button class="nlink" data-nav="crew">Crew</button>
@@ -878,6 +943,8 @@
 <div id="stage"></div>
 
 <section class="panel" id="panel"></section>
+
+<section class="board" id="board" hidden></section>
 
 
 <div class="gate" id="gate">
@@ -934,6 +1001,6 @@
 
 
 <script src="world.js?v=6"></script>
-<script type="module" src="app.js?v=126"></script>
+<script type="module" src="app.js?v=127"></script>
 </body>
 </html>

@@ -19,7 +19,7 @@ const SUBJECT_COLORS = {
 };
 const subjColor = n => SUBJECT_COLORS[n] || '#0a84ff';
 const fresh = () => ({home:{...HOME0}, landed:{}, reach:BASE_REACH, flights:0, sessions:[], partial:{}, subject:'General', habits:[],
-                      daily:null, active:null, streak:0, lastDay:null, bestStreak:0, profile:{name:'',desc:''}, hope:[], exam:false, crew:null, start:null, goal:0, listMax:0, listen:false, theme:null});
+                      daily:null, active:null, streak:0, lastDay:null, bestStreak:0, profile:{name:'',desc:''}, hope:[], exam:false, crew:null, start:null, goal:0, listMax:0, listen:false, theme:null, water:{}, sleep:{}});
 let S = (()=>{ try{ const r = localStorage.getItem(STORE); return r ? Object.assign(fresh(), JSON.parse(r)) : fresh(); }catch(e){ return fresh(); } })();
 if (S.home && Math.abs(S.home.lat - HOME0.lat) < 0.01 && Math.abs(S.home.lon - HOME0.lon) < 0.01) S.home = {...HOME0};
 /* The account is the source of truth: the device keeps a cache so the app
@@ -1253,6 +1253,7 @@ function render(){
   resize();
   renderChips();
   renderPanel();
+  renderBoard();
   if (sel) ensureFlag(sel);   // start the flag before the texture is drawn
   wireSubjFade();
   drawEarth();
@@ -1398,6 +1399,7 @@ function beginFlight(id){
     toast('Today\'s challenge is used — pick another country'); return;
   }
   if (S.daily && S.daily.id === id && S.daily.date === dayKey() && S.daily.state === 'open') S.daily.state = 'started';
+  VIEW = 'globe';
   sel = c;
   S.active = {id, startedAt: Date.now(), base: S.partial[id] || 0, running: true, target: c.mins * 60000,
               sub: S.subject || 'General', exam: !!S.exam, hb: Date.now(), mid: crewActive().id};
@@ -2412,11 +2414,144 @@ function countryHTML(){
     Facts are structural and sourced from the country data; where one is missing it is left out.</div>`;
 }
 
+/* ============ the scoreboard: the app's first screen ============
+   Every number here is computed from what he actually did in Rehla.
+   Water and sleep are the only two he fills himself. */
+let VIEW = 'board';
+const WATER_GOAL = 8;
+function mondayOf(d){ const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); x.setHours(0,0,0,0); return x; }
+function hrsOf(ms){ return Math.round(ms / 36000) / 100; }
+function hhmm(ms){ const m = Math.round((ms || 0) / 60000); const h = Math.floor(m / 60); return h ? `${h}h ${m % 60}m` : `${m}m`; }
+function boardWeek(){
+  const mon = mondayOf(new Date()), out = [];
+  for (let i = 0; i < 7; i++){
+    const d = new Date(mon); d.setDate(mon.getDate() + i);
+    const k = dayKey(d);
+    const items = (S.sessions || []).filter(x => dayKey(new Date(x.t)) === k);
+    out.push({ d, k, items, ms: items.reduce((a, b) => a + (b.ms || 0), 0) });
+  }
+  return out;
+}
+function habStreak(r){
+  let n = 0, g = 0, d = new Date(); const todayK = dayKey();
+  while (g++ < 400){
+    const k = dayKey(d);
+    if (r.days[k]) n++;
+    else if (k === todayK) { /* today is still open */ }
+    else break;
+    d.setDate(d.getDate() - 1);
+  }
+  return n;
+}
+function boardHeat(rows){
+  const now = new Date(), y = now.getFullYear(), total = rows.length || 1;
+  const dec31 = new Date(y, 11, 31);
+  const first = new Date(y, 0, 1); first.setDate(1 - first.getDay());
+  const cols = [];
+  for (let d = new Date(first); d <= dec31; d.setDate(d.getDate() + 1)){
+    const k = dayKey(d);
+    let n = 0; for (const r of rows) if (r.days[k]) n++;
+    const inYear = d.getFullYear() === y && d <= now;
+    cols.push(!inYear ? -1 : (n === 0 ? 0 : Math.min(4, Math.ceil(n / total * 4))));
+  }
+  const weeks = []; for (let i = 0; i < cols.length; i += 7) weeks.push(cols.slice(i, i + 7));
+  return `<div class="hyear">${weeks.map(w => `<div class="hweek">${Array.from({ length: 7 }, (_, i) => {
+    const v = w[i]; return `<i class="hyc${v > 0 ? ' l' + v : ''}${v === -1 ? ' out' : ''}"></i>`; }).join('')}</div>`).join('')}</div>`;
+}
+function radarSVG(){
+  const bySub = {};
+  for (const s of S.sessions || []){ const n = s.sub || 'Other'; bySub[n] = (bySub[n] || 0) + (s.ms || 0); }
+  const parts = Object.entries(bySub).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  if (parts.length < 3) return `<div class="bempty">Fly a few sessions and your subjects appear here.</div>`;
+  const max = Math.max(...parts.map(p => p[1])) || 1, N = parts.length, cx = 100, cy = 100, R = 66;
+  const pt = (i, r) => { const a = -Math.PI / 2 + i * 2 * Math.PI / N; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; };
+  let rings = '';
+  for (const f of [0.34, 0.67, 1]) rings += `<polygon points="${Array.from({ length: N }, (_, i) => pt(i, R * f).join(',')).join(' ')}" fill="none" stroke="var(--sep)" stroke-width="1"/>`;
+  let spokes = '';
+  for (let i = 0; i < N; i++){ const [x, y] = pt(i, R); spokes += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="var(--sep)" stroke-width="1"/>`; }
+  const shape = parts.map((p, i) => pt(i, R * Math.max(.12, p[1] / max)).join(',')).join(' ');
+  const labels = parts.map((p, i) => { const [x, y] = pt(i, R + 16);
+    return `<text x="${x}" y="${y}" font-size="9.5" fill="var(--label-3)" text-anchor="middle" dominant-baseline="middle">${p[0]}</text>`; }).join('');
+  return `<svg class="bradar" viewBox="0 0 200 200" role="img" aria-label="Where your study time goes">${rings}${spokes}
+    <polygon points="${shape}" fill="rgba(10,132,255,.16)" stroke="var(--accent)" stroke-width="1.6" stroke-linejoin="round"/>${labels}</svg>`;
+}
+function boardHTML(){
+  const wk = boardWeek(), rows = habitRows(), st = streakInfo(), todayK = dayKey();
+  const hours = hrsOf(totalMs());
+  const landed = Object.keys(S.landed || {}).length;
+  const weekMs = wk.reduce((a, b) => a + b.ms, 0);
+  const water = (S.water || {})[todayK] || 0;
+  const sleep = (S.sleep || {})[todayK];
+  const ring = (pct, big, small, col) => `<div class="bring">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="41" fill="none" stroke="var(--fill-1)" stroke-width="10"/>
+        <circle cx="50" cy="50" r="41" fill="none" stroke="${col}" stroke-width="10" stroke-linecap="round"
+          stroke-dasharray="${(Math.max(0, Math.min(1, pct)) * 257).toFixed(1)} 257" transform="rotate(-90 50 50)"/></svg>
+      <div class="bring-n"><b>${big}</b><span>${small}</span></div></div>`;
+  const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const weekBoard = wk.map((d, i) => `<div class="wcol${d.k === todayK ? ' now' : ''}">
+      <div class="wday">${DAYS[i]}<i>${d.d.getDate()}</i></div>
+      ${d.items.slice(0, 4).map(x => { const c = byId.get(x.id);
+        return `<div class="wcard"><b>${c ? (c.en || c.id) : x.id}</b><span>${Math.round((x.ms || 0) / 60000)}m${x.sub ? ' · ' + x.sub : ''}</span></div>`; }).join('')}
+      ${d.items.length > 4 ? `<div class="wmore">+${d.items.length - 4} more</div>` : ''}
+      ${!d.items.length ? '<div class="wempty">-</div>' : ''}</div>`).join('');
+  const bestDay = wk.reduce((a, b) => (b.ms > a.ms ? b : a), wk[0]);
+  const longest = (S.sessions || []).reduce((a, b) => Math.max(a, b.ms || 0), 0);
+  const habitsToday = rows.map(r => ({ ...r, on: !!r.days[todayK], streak: habStreak(r) }));
+  const glasses = Array.from({ length: WATER_GOAL }, (_, i) => `<i class="glass${i < water ? ' on' : ''}"></i>`).join('');
+  const now = new Date();
+  return `
+  <div class="bhead"><h1>Your board</h1><p>${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p></div>
+  <div class="bgrid">
+    <div class="bcard bring-card"><div class="bsub">Study hours</div>${ring(hours / 40, hours.toFixed(1), 'hours total', 'var(--accent)')}
+      <div class="bfoot">${todayMsLine(wk, todayK)}</div></div>
+    <div class="bcard bring-card"><div class="bsub">Best streak</div>${ring(st.best / 30, st.best, st.best === 1 ? 'day' : 'days', '#0aa3a3')}
+      <div class="bfoot">${st.days} running now</div></div>
+    <div class="bcard bstrip-card">
+      <div class="bstat"><b>${landed}</b><span>countries landed</span></div>
+      <div class="bstat"><b>${hrsOf(weekMs).toFixed(1)}</b><span>hours this week</span></div>
+    </div>
+    <div class="bcard"><div class="bsub">Today's habits</div>
+      ${habitsToday.length ? `<div class="btoday">${habitsToday.map(r => `<div class="brow">
+        <button class="bdot${r.on ? ' on' : ''}" ${r.auto ? 'disabled' : `data-act="btick" data-h="${r.id}" data-d="${todayK}"`} style="--c:${r.color}" aria-label="${r.name}"></button>
+        <span class="bname">${r.name}${r.auto ? ' <em>auto</em>' : ''}</span>
+        <span class="bstreak">${r.streak ? r.streak + 'd' : '-'}</span></div>`).join('')}</div>`
+      : `<div class="bempty">No habits yet. Add them in Habits.</div>`}</div>
+    <div class="bcard"><div class="bsub">This year</div>${boardHeat(rows)}
+      <div class="bfoot">Deeper means more of your habits ticked that day.</div></div>
+    <div class="bcard bwide"><div class="bsub">This week</div><div class="wboard">${weekBoard}</div></div>
+    <div class="bcard"><div class="bsub">The week in numbers</div><div class="bnums">
+      <div><b>${wk.reduce((a, b) => a + b.items.length, 0)}</b><span>sessions</span></div>
+      <div><b>${hrsOf(weekMs).toFixed(1)}</b><span>hours</span></div>
+      <div><b>${longest ? hhmm(longest) : '0m'}</b><span>longest flight</span></div>
+      <div><b>${bestDay.ms ? DAYS[wk.indexOf(bestDay)] : '-'}</b><span>best day</span></div>
+    </div></div>
+    <div class="bcard"><div class="bsub">Water</div>
+      <div class="bwater"><b>${water}<span>/${WATER_GOAL}</span></b><div class="glasses">${glasses}</div></div>
+      <div class="bbtns"><button class="bbtn" data-act="wateradd">Add a glass</button>${water ? '<button class="bbtn ghost" data-act="watersub">Remove</button>' : ''}</div></div>
+    <div class="bcard"><div class="bsub">Sleep</div>
+      <div class="bsleep"><b>${sleep != null ? Number(sleep).toFixed(1) : '-'}</b><span>hours last night</span></div>
+      <div class="brow2"><input id="sleepIn" type="number" min="0" max="16" step="0.5" inputmode="decimal" value="${sleep != null ? sleep : ''}" placeholder="e.g. 7.5" aria-label="Hours slept last night"><span>h</span></div></div>
+    <div class="bcard"><div class="bsub">Subjects</div>${radarSVG()}</div>
+  </div>`;
+}
+function todayMsLine(wk, k){
+  const d = wk.find(x => x.k === k);
+  return d && d.ms ? hhmm(d.ms) + ' today' : 'nothing today yet';
+}
+function renderBoard(){
+  const el = $('board'), p = $('panel');
+  if (!el) return;
+  el.hidden = VIEW !== 'board';
+  if (p) p.hidden = VIEW === 'board';   /* the board is a whole screen, not a card over the map */
+  if (el.hidden) return;
+  el.innerHTML = boardHTML();
+}
 function navHTML(){
   /* The phone's island: the same five destinations the desktop capsule carries,
      at full size, with room for a line about each. No settings live here. */
   const landed = Object.keys(S.landed || {}).length;
   const rows = [
+    ['board','Your board', 'Hours, streak, habits, water, sleep and the week', ''],
     ['countries','Countries', `${C.length} countries · distance and flight time`, ''],
     ['passport','Passport', landed ? `${landed} landed, with dates` : 'Every country you land, with dates', String(landed)],
     ['crew','Crew', 'Fly together on this device', String(crewList().length)],
@@ -3307,6 +3442,21 @@ document.addEventListener('click', e => {
       save(); openSheet('habits');
       return;
     }
+    if (a === 'btick'){
+      const id = actEl.dataset.h, k = actEl.dataset.d;
+      const h = habList().find(x => x.id === id);
+      if (!h) return;
+      h.days = h.days || {};
+      if (h.days[k]) delete h.days[k]; else h.days[k] = 1;
+      save(); renderBoard(); return;
+    }
+    if (a === 'wateradd' || a === 'watersub'){
+      const k = dayKey();
+      S.water = S.water || {};
+      const v = (S.water[k] || 0) + (a === 'wateradd' ? 1 : -1);
+      S.water[k] = Math.max(0, Math.min(30, v));
+      save(); renderBoard(); return;
+    }
     if (a === 'hbtick'){
       const id = actEl.dataset.h, k = actEl.dataset.d;
       const list = habList(); const h = list.find(x => x.id === id);
@@ -3513,11 +3663,23 @@ document.addEventListener('click', e => {
   }
 });
 $('btnNav').addEventListener('click', () => openSheet('nav'));
+/* last night's sleep is his own number; it saves when he leaves the field */
+document.addEventListener('change', e => {
+  if (e.target && e.target.id === 'sleepIn'){
+    const v = parseFloat(e.target.value);
+    S.sleep = S.sleep || {};
+    if (isFinite(v) && v >= 0) S.sleep[dayKey()] = Math.min(16, v);
+    else delete S.sleep[dayKey()];
+    save();
+  }
+});
 /* the top capsule: the mark goes home, each link opens its section */
 for (const b of document.querySelectorAll('[data-nav]')){
   b.addEventListener('click', () => {
     const t = b.dataset.nav;
     if (t === 'home'){ if (sheet.classList.contains('open')) closeSheet(); return; }
+    if (t === 'board'){ VIEW = 'board'; if (sheet.classList.contains('open')) closeSheet(); render(); return; }
+    if (t === 'globe'){ VIEW = 'globe'; render(); return; }
     openSheet(t);
   });
 }
