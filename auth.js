@@ -8,7 +8,7 @@ import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPasswor
          createUserWithEmailAndPassword, onAuthStateChanged, signOut,
          sendPasswordResetEmail, setPersistence,
          browserLocalPersistence } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
-import { getFirestore, doc, getDoc, setDoc, serverTimestamp,
+import { getFirestore, doc, getDoc, setDoc, serverTimestamp, increment,
          collection, query, where, limit, getDocs, deleteDoc, onSnapshot,
          addDoc, orderBy } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import { getStorage, ref as storageRef, uploadString, getDownloadURL,
@@ -236,4 +236,27 @@ export function watchGroupMessages(gid, cb){
   return onSnapshot(q, snap => {
     cb(snap.docs.map(d => Object.assign({ id: d.id }, d.data())));
   }, err => cb([], err));
+}
+
+/* ---- the visitor count ----
+   One number on one document. No identity, no cookie, no per-person record:
+   the app adds one to the total and reads it back. It works signed out too,
+   because that is the whole point of counting visitors. */
+export async function countVisit(){
+  init();
+  const ref = doc(db, 'stats', 'visits');
+  try{
+    await setDoc(ref, { n: increment(1), at: serverTimestamp() }, { merge: true });
+  }catch(e){}
+  try{
+    const snap = await getDoc(ref);
+    return snap.exists() ? Number(snap.data().n || 0) : 0;
+  }catch(e){ return 0; }
+}
+export async function readVisits(){
+  init();
+  try{
+    const snap = await getDoc(doc(db, 'stats', 'visits'));
+    return snap.exists() ? Number(snap.data().n || 0) : 0;
+  }catch(e){ return 0; }
 }

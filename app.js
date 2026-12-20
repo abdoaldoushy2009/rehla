@@ -2418,6 +2418,19 @@ function countryHTML(){
    AdSense needs his own account, an approved site and a publisher ID.
    Nothing loads until AD_CLIENT holds one, so the app is unchanged today
    and switches on the moment he pastes it in. */
+/* the visitor count: one number, counted once per browser session */
+let VISITS = null;
+async function loadVisits(){
+  try{
+    const m = await loadAuth();
+    const first = !sessionStorage.getItem('rehla.visit');
+    const n = first ? await m.countVisit() : await m.readVisits();
+    if (first) sessionStorage.setItem('rehla.visit', '1');
+    VISITS = n || 0;
+    const el = $('visitN');
+    if (el) el.textContent = VISITS.toLocaleString('en-GB');
+  }catch(e){}
+}
 const AD_CLIENT = '';                                  /* e.g. 'ca-pub-1234567890123456' */
 const AD_SLOTS = { board: '', countries: '' };         /* optional numeric slot ids */
 let ADS_READY = false;
@@ -2564,7 +2577,7 @@ function boardHTML(){
     <div class="bcard"><div class="bsub">Subjects</div>${radarSVG()}</div>
     ${adSlot('board')}
   </div>
-  <div class="bfoot2">Rehla keeps your progress in your account. <a href="privacy.html">Privacy</a></div>`;
+  <div class="bfoot2">Rehla keeps your progress in your account. <a href="privacy.html">Privacy</a>${VISITS !== null ? ` <span class="dot">·</span> <span id="visitN">${VISITS.toLocaleString('en-GB')}</span> visits` : ' <span class="dot">·</span> <span id="visitN"></span> visits'}</div>`;
 }
 function todayMsLine(wk, k){
   const d = wk.find(x => x.k === k);
@@ -2842,7 +2855,7 @@ let GROUP_UNSUB = null;      // the live listener, closed with the sheet
 let GROUP_ERR = '';
 let GROUP_DRAFT = '';
 let authMod = null;
-const loadAuth = async () => { if (!authMod) authMod = await import('./auth.js?v=6'); return authMod; };
+const loadAuth = async () => { if (!authMod) authMod = await import('./auth.js?v=7'); return authMod; };
 
 function mergeProgress(local, remote){
   if (!remote) return local || {};
@@ -3763,6 +3776,7 @@ faceHome();
 resize();
 initAds();
 render();
+loadVisits();
 requestAnimationFrame(animate);
 // accounts are loaded lazily so a blocked CDN can never stop the app from flying
 loadAuth().then(m => { m.init(); m.onUser(u => {
