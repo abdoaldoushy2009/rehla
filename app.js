@@ -2654,6 +2654,7 @@ function navHTML(){
   const landed = Object.keys(S.landed || {}).length;
   const rows = [
     ['board','Your board', 'Hours, streak, habits, water, sleep and the week', ''],
+    ['globe','Map', 'The globe, and every country you can reach', ''],
     ['countries','Countries', `${C.length} countries · distance and flight time`, ''],
     ['passport','Passport', landed ? `${landed} landed, with dates` : 'Every country you land, with dates', String(landed)],
     ['crew','Crew', 'Fly together on this device', String(crewList().length)],
