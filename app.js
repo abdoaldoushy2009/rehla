@@ -2686,22 +2686,58 @@ const listenSrc = x => x.kind === 'playlist'
    allows is decided by the browser, not by us. */
 let NOW = (S.listenNow && S.listenNow.id) ? S.listenNow : null;
 function playerFrame(){ return document.getElementById('bgFrame'); }
-function playerCmd(func){
+function playerCmd(func, args){
   const f = playerFrame();
   if (!f || !f.contentWindow) return;
-  try{ f.contentWindow.postMessage(JSON.stringify({ event:'command', func, args:[] }), '*'); }catch(e){}
+  try{ f.contentWindow.postMessage(JSON.stringify({ event:'command', func, args: args || [] }), '*'); }catch(e){}
+}
+/* YouTube tells the page where it is, if the page asks. This is the only honest
+   source for the progress bar: if it never answers, the bar simply does not move. */
+const PLAY = { playing: false, t: 0, dur: 0, ready: false };
+function askPlayer(){
+  const f = playerFrame();
+  if (!f || !f.contentWindow) return;
+  try{ f.contentWindow.postMessage(JSON.stringify({ event:'listening', id:'bgFrame', channel:'widget' }), '*'); }catch(e){}
+}
+window.addEventListener('message', e => {
+  if (!e.origin || e.origin.indexOf('youtube') < 0) return;
+  let d = e.data;
+  try{ if (typeof d === 'string') d = JSON.parse(d); }catch(err){ return; }
+  if (!d || typeof d !== 'object') return;
+  if (d.event === 'infoDelivery' && d.info){
+    if (typeof d.info.currentTime === 'number'){ PLAY.t = d.info.currentTime; PLAY.ready = true; }
+    if (typeof d.info.duration === 'number' && d.info.duration > 0) PLAY.dur = d.info.duration;
+    if (typeof d.info.playerState === 'number') PLAY.playing = d.info.playerState === 1;
+    paintPlayer();
+  } else if (d.event === 'onStateChange' && typeof d.info === 'number'){
+    PLAY.playing = d.info === 1;
+    paintPlayer();
+  }
+});
+const mmss = s => { s = Math.max(0, Math.round(s || 0)); const m = Math.floor(s / 60); return m + ':' + String(s % 60).padStart(2, '0'); };
+function paintPlayer(){
+  const fill = document.getElementById('plFill'), cur = document.getElementById('plCur'),
+        dur = document.getElementById('plDur'), btn = document.getElementById('plPlay');
+  if (fill && PLAY.dur) fill.style.width = Math.max(0, Math.min(100, PLAY.t / PLAY.dur * 100)) + '%';
+  if (cur) cur.textContent = PLAY.ready ? mmss(PLAY.t) : '--:--';
+  if (dur) dur.textContent = PLAY.dur ? mmss(PLAY.dur) : '--:--';
+  if (btn) btn.setAttribute('aria-label', PLAY.playing ? 'Pause' : 'Play');
+  if (btn) btn.classList.toggle('paused', !PLAY.playing);
 }
 function playNow(x){
   const f = playerFrame();
   if (!f || !x) return;
   NOW = { kind: x.kind, id: x.id, title: x.title || '' };
   S.listenNow = NOW; save();
+  PLAY.t = 0; PLAY.dur = 0; PLAY.ready = false; PLAY.playing = true;
+  f.onload = () => { askPlayer(); setTimeout(askPlayer, 900); setTimeout(askPlayer, 2400); };
   f.src = listenSrc(x) + '&autoplay=1';
   setMediaSession(NOW);
 }
 function stopNow(){
   const f = playerFrame();
   if (f) f.src = 'about:blank';
+  PLAY.playing = false; PLAY.t = 0; PLAY.dur = 0; PLAY.ready = false;
   NOW = null; S.listenNow = null; save();
   if ('mediaSession' in navigator){ try{ navigator.mediaSession.metadata = null; }catch(e){} }
 }
@@ -2718,6 +2754,45 @@ function setMediaSession(x){
   }catch(e){}
 }
 
+function playerHTML(){
+  const links = listenLinks();
+  const i = links.findIndex(x => x.id === NOW.id);
+  const cover = NOW.kind === 'playlist'
+    ? ''
+    : `<img src="https://i.ytimg.com/vi/${NOW.id}/mqdefault.jpg" alt="" loading="lazy"
+         onerror="this.style.display='none'">`;
+  const prev = i > 0 ? links[i - 1] : null;
+  const next = i >= 0 && i < links.length - 1 ? links[i + 1] : null;
+  const pct = PLAY.dur ? Math.max(0, Math.min(100, PLAY.t / PLAY.dur * 100)) : 0;
+  return `<div class="pl">
+    <div class="pl-top">
+      <div class="pl-cover${NOW.kind === 'playlist' ? ' list' : ''}">${cover}</div>
+      <div class="pl-meta">
+        <div class="pl-title">${NOW.title || 'Playing'}</div>
+        <div class="pl-sub">Rehla · study flight</div>
+      </div>
+      <button class="pl-x" data-act="listenstop" aria-label="Stop">✕</button>
+    </div>
+    <div class="pl-bar" data-act="pseek" role="slider" aria-label="Seek" tabindex="0">
+      <div class="pl-track"><i id="plFill" style="width:${pct}%"></i></div>
+      <div class="pl-times"><span id="plCur">${PLAY.ready ? mmss(PLAY.t) : '--:--'}</span><span id="plDur">${PLAY.dur ? mmss(PLAY.dur) : '--:--'}</span></div>
+    </div>
+    <div class="pl-ctrls">
+      <button class="pl-btn" data-act="pprev" ${prev ? '' : 'disabled'} aria-label="Previous">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14M20 5.5v13L9.5 12z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="pl-play${PLAY.playing ? '' : ' paused'}" id="plPlay" data-act="ptoggle" aria-label="${PLAY.playing ? 'Pause' : 'Play'}">
+        ${PLAY.playing
+          ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1.4" fill="currentColor"/><rect x="14" y="4.5" width="4" height="15" rx="1.4" fill="currentColor"/></svg>'
+          : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.8v14.4L19 12z" fill="currentColor"/></svg>'}
+      </button>
+      <button class="pl-btn" data-act="pnext" ${next ? '' : 'disabled'} aria-label="Next">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5v14M4 5.5v13L14.5 12z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <div class="pl-note">Keeps playing when you leave this screen.</div>
+  </div>`;
+}
 function listenHTML(){
   if (!S.listen) return `<div class="sec">Off</div>
      <div class="sub" style="margin:0 4px 14px">Nothing loads until you turn it on.</div>
@@ -2734,10 +2809,7 @@ function listenHTML(){
         : `<button class="btn ghost sm" data-act="listenplay" data-id="${x.id}">Play</button>`}
       <button class="sharelink" data-act="listenrm" data-id="${x.id}" aria-label="Remove">✕</button></div>`;
 
-  return `${NOW ? `<div class="nowbar">
-      <div class="grow"><div class="nm">${NOW.title || 'Playing'}</div>
-        <div class="meta">Keeps playing when you leave this screen</div></div>
-      <button class="btn ghost sm" data-act="listenstop">Stop</button></div>` : ''}
+  return `${NOW ? playerHTML() : ''}
     <div class="sec">Add a link</div>
     <div class="crewadd"><input id="ytUrl" type="url" inputmode="url" placeholder="Paste a YouTube link" autocomplete="off">
       <button class="btn primary" data-act="listenadd">Add</button></div>
@@ -3584,6 +3656,24 @@ document.addEventListener('click', e => {
     if (a === 'sharepick'){ SHARE_PICK = actEl.dataset.p || 'li-post'; SHARE_URL = ''; openSheet('share'); return; }
     if (a === 'sharesend'){ shareSend(); return; }
     if (a === 'sharesave'){ shareSave(); return; }
+    if (a === 'ptoggle'){
+      if (PLAY.playing){ playerCmd('pauseVideo'); PLAY.playing = false; }
+      else { playerCmd('playVideo'); PLAY.playing = true; }
+      paintPlayer(); openSheet('listen'); return;
+    }
+    if (a === 'pnext' || a === 'pprev'){
+      const links = listenLinks();
+      const i = links.findIndex(x => x.id === (NOW && NOW.id));
+      const j = a === 'pnext' ? i + 1 : i - 1;
+      if (links[j]) playNow(links[j]);
+      openSheet('listen'); return;
+    }
+    if (a === 'pseek'){
+      const box = actEl.getBoundingClientRect();
+      const f = Math.max(0, Math.min(1, (e.clientX - box.left) / box.width));
+      if (PLAY.dur){ PLAY.t = f * PLAY.dur; playerCmd('seekTo', [PLAY.t, true]); paintPlayer(); }
+      return;
+    }
     if (a === 'listenplay'){
       const x = listenLinks().find(y => y.id === actEl.dataset.id);
       if (x){ playNow(x); openSheet('listen'); }
