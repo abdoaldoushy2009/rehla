@@ -2516,7 +2516,7 @@ function boardHTML(){
         <span class="bname">${r.name}${r.auto ? ' <em>auto</em>' : ''}</span>
         <span class="bstreak">${r.streak ? r.streak + 'd' : '-'}</span></div>`).join('')}</div>`
       : `<div class="bempty">No habits yet. Add them in Habits.</div>`}</div>
-    <div class="bcard"><div class="bsub">This year</div>${boardHeat(rows)}
+    <div class="bcard byear"><div class="bsub">This year</div>${boardHeat(rows)}
       <div class="bfoot">Deeper means more of your habits ticked that day.</div></div>
     <div class="bcard bwide"><div class="bsub">This week</div><div class="wboard">${weekBoard}</div></div>
     <div class="bcard"><div class="bsub">The week in numbers</div><div class="bnums">

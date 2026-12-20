@@ -199,6 +199,11 @@
   /* the phone has no room for five words beside the mark: one hamburger holds
      the same five destinations the desktop island carries, nothing shrunk */
   /* ---- the scoreboard: the app's first screen ---- */
+  @media (min-width:640px){
+    .bgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .byear,.bwide{grid-column:span 2}
+  }
+
   .board{position:fixed;inset:0;z-index:10;overflow-y:auto;-webkit-overflow-scrolling:touch;
          background:var(--page);padding:calc(env(safe-area-inset-top) + 58px) 12px calc(env(safe-area-inset-bottom) + 28px)}
   .bhead{padding:6px 4px 12px}
@@ -750,7 +755,7 @@
     .bgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
     .bhead h1{font-size:30px}
     .bwide{grid-column:span 4}
-    .byear{grid-column:span 2}
+    .byear{grid-column:span 4}
     .sheet .body{inset:0;width:auto;height:auto;max-width:none;border-radius:0;transform:none}
     .sheet .content{padding:0 max(24px, calc((100% - 640px) / 2)) 48px}
     .sheet header.bar{max-width:640px;margin:0 auto;width:100%}
@@ -1001,6 +1006,6 @@
 
 
 <script src="world.js?v=6"></script>
-<script type="module" src="app.js?v=127"></script>
+<script type="module" src="app.js?v=128"></script>
 </body>
 </html>
