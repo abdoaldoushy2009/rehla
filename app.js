@@ -312,6 +312,7 @@ async function buildShare(){
    same screen. Nothing is hidden: the flight is running and stopping it is one
    plain button. */
 function focusLocked(){ return !!(S.focusMode && S.active && S.active.running); }
+function focusBlocked(){ toast('Focus mode — stop the flight to leave'); }
 function focusLockHTML(){
   const a = S.active;
   if (!a) return `<div class="empty">No flight is running.</div>`;
@@ -3532,8 +3533,12 @@ document.addEventListener('click', e => {
     }
     if (a === 'account'){ openSheet('account'); return; }
     if (a === 'go'){
-      if (actEl.dataset.to === 'privacy'){ location.href = 'privacy.html'; return; }
-      openSheet(actEl.dataset.to); return;
+      const to = actEl.dataset.to;
+      if (to === 'privacy'){ location.href = 'privacy.html'; return; }
+      if (focusLocked()){ focusBlocked(); return; }
+      if (to === 'board'){ VIEW = 'board'; closeSheet(); render(); return; }
+      if (to === 'globe'){ VIEW = 'globe'; closeSheet(); render(); return; }
+      openSheet(to); return;
     }
     if (a === 'countryinfo'){ if (sel) openSheet('country'); return; }
     if (a === 'gcreate'){
@@ -3872,6 +3877,8 @@ document.addEventListener('change', e => {
 for (const b of document.querySelectorAll('[data-nav]')){
   b.addEventListener('click', () => {
     const t = b.dataset.nav;
+    /* focus mode holds him in the flight from every door, the nav included */
+    if (focusLocked()){ focusBlocked(); return; }
     if (t === 'home'){ if (sheet.classList.contains('open')) closeSheet(); return; }
     if (t === 'board'){ VIEW = 'board'; if (sheet.classList.contains('open')) closeSheet(); render(); return; }
     if (t === 'globe'){ VIEW = 'globe'; render(); return; }
