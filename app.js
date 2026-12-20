@@ -1,4 +1,5 @@
-import * as THREE from './three.module.min.js?v=3';
+/* three.js is loaded after the first screen is on the glass, not before */
+let THREE = null;
 
 /* ============ constants ============ */
 const RAD = Math.PI/180, DEG = 180/Math.PI, R = 1;
@@ -640,40 +641,41 @@ const flagHTML = (c, cls='') => c
 
 /* ============ globe ============ */
 const canvas = document.getElementById('globe');
-const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
-renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-const scene = new THREE.Scene();
-let starMat = null;
-const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 120);
-camera.position.set(0, 0, 3.05);
-const world = new THREE.Group();
-scene.add(world);
+let renderer = null, scene = null, camera = null, world = null;
+let texCanvas = null, tctx = null, tex = null, sphere = null, glow = null, starMat = null, overlays = null;
+/* built only once three.js has arrived, so the board can open without it */
+function buildGlobe(){
+  renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(36, 1, 0.1, 120);
+  camera.position.set(0, 0, 3.05);
+  world = new THREE.Group();
+  scene.add(world);
 
-const texCanvas = document.createElement('canvas');
-texCanvas.width = 2048; texCanvas.height = 1024;
-const tctx = texCanvas.getContext('2d');
-const tex = new THREE.CanvasTexture(texCanvas);
-tex.colorSpace = THREE.SRGBColorSpace;
-tex.anisotropy = 4;
+  texCanvas = document.createElement('canvas');
+  texCanvas.width = 2048; texCanvas.height = 1024;
+  tctx = texCanvas.getContext('2d');
+  tex = new THREE.CanvasTexture(texCanvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
 
-const sphere = new THREE.Mesh(new THREE.SphereGeometry(R, 96, 64),
-  new THREE.MeshBasicMaterial({map: tex}));
-world.add(sphere);
+  sphere = new THREE.Mesh(new THREE.SphereGeometry(R, 96, 64),
+    new THREE.MeshBasicMaterial({map: tex}));
+  world.add(sphere);
 
-const glow = new THREE.Mesh(new THREE.SphereGeometry(R * 1.22, 64, 48), new THREE.ShaderMaterial({
-  transparent: true, blending: THREE.AdditiveBlending, side: THREE.BackSide, depthWrite: false,
-  uniforms: {c: {value: new THREE.Color('#2ea8d8')}},
-  vertexShader: `varying vec3 vN; varying vec3 vV;
-    void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position,1.0);
-      vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
-  fragmentShader: `uniform vec3 c; varying vec3 vN; varying vec3 vV;
-    void main(){ float f = pow(clamp(1.0 - abs(dot(vN, vV)), 0.0, 1.0), 2.4);
-      gl_FragColor = vec4(c, f * 0.85); }`
-}));
-world.add(glow);   // the halo belongs to the globe: it inherits the globe's offset
+  glow = new THREE.Mesh(new THREE.SphereGeometry(R * 1.22, 64, 48), new THREE.ShaderMaterial({
+    transparent: true, blending: THREE.AdditiveBlending, side: THREE.BackSide, depthWrite: false,
+    uniforms: {c: {value: new THREE.Color('#2ea8d8')}},
+    vertexShader: `varying vec3 vN; varying vec3 vV;
+      void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position,1.0);
+        vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform vec3 c; varying vec3 vN; varying vec3 vV;
+      void main(){ float f = pow(clamp(1.0 - abs(dot(vN, vV)), 0.0, 1.0), 2.4);
+        gl_FragColor = vec4(c, f * 0.85); }`
+  }));
+  world.add(glow);
 
-// stars
-(() => {
   const n = 1400, pos = new Float32Array(n * 3);
   for (let i = 0; i < n; i++){
     const r = 22 + Math.random() * 40, t = Math.random() * Math.PI * 2, p = Math.acos(2 * Math.random() - 1);
@@ -685,10 +687,11 @@ world.add(glow);   // the halo belongs to the globe: it inherits the globe's off
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   starMat = new THREE.PointsMaterial({color:0xbcd9ef, size:0.09, sizeAttenuation:true, transparent:true, opacity:0.75});
   scene.add(new THREE.Points(g, starMat));
-})();
 
-const overlays = new THREE.Group();
-world.add(overlays);
+  overlays = new THREE.Group();
+  world.add(overlays);
+  ray = new THREE.Raycaster();
+}
 
 /* ---------- texture ---------- */
 let sel = null, hover = null, hoverC = null;
@@ -770,6 +773,7 @@ const px = (lon) => (lon + 180) / 360 * texCanvas.width;
 const py = (lat) => (90 - lat) / 180 * texCanvas.height;
 
 function drawEarth(){
+  if (!sphere || !tctx) return;
   const W = texCanvas.width, H = texCanvas.height;
   tctx.clearRect(0, 0, W, H);
   const og = tctx.createLinearGradient(0, 0, 0, H);
@@ -1054,6 +1058,7 @@ function addPin(lat, lon, color, size = 0.011){
   overlays.add(m);
 }
 function buildOverlays(){
+  if (!overlays) return;
   clearOverlays();
   addRing();
   const landed = Object.keys(S.landed);
@@ -1098,7 +1103,7 @@ const ndc = (e) => {
   const r = canvas.getBoundingClientRect();
   return new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
 };
-const ray = new THREE.Raycaster();
+let ray = null;   /* built with the globe, not before it */
 function latLonAt(e){
   ray.setFromCamera(ndc(e), camera);
   const hit = ray.intersectObject(sphere, false)[0];
@@ -1195,6 +1200,7 @@ canvas.addEventListener('wheel', e => {
 /* ============ render loop ============ */
 let lastT = 0;
 function animate(t){
+  if (!renderer) return;
   requestAnimationFrame(animate);
   const dt = Math.min(64, t - lastT || 16); lastT = t;
   if (!dragging){
@@ -1212,6 +1218,7 @@ function animate(t){
 }
 let baseZ = 6;
 function resize(){
+  if (!renderer) return;
   // the canvas can be narrower than the window on desktop (globe left, chrome right),
   // so size the buffer from the canvas itself, not the window
   const w = canvas.clientWidth || window.innerWidth;
@@ -2469,8 +2476,9 @@ async function loadVisits(){
     const n = first ? await m.countVisit() : await m.readVisits();
     if (first) sessionStorage.setItem('rehla.visit', '1');
     VISITS = n || 0;
-    const el = $('visitN');
+    const el = $('visitN'), wrap = $('visitWrap');
     if (el) el.textContent = VISITS.toLocaleString('en-GB');
+    if (wrap) wrap.hidden = false;
   }catch(e){}
 }
 const AD_CLIENT = '';                                  /* e.g. 'ca-pub-1234567890123456' */
@@ -2619,7 +2627,7 @@ function boardHTML(){
     <div class="bcard"><div class="bsub">Subjects</div>${radarSVG()}</div>
     ${adSlot('board')}
   </div>
-  <div class="bfoot2">Rehla keeps your progress in your account. <a href="privacy.html">Privacy</a>${VISITS !== null ? ` <span class="dot">·</span> <span id="visitN">${VISITS.toLocaleString('en-GB')}</span> visits` : ' <span class="dot">·</span> <span id="visitN"></span> visits'}</div>`;
+  <div class="bfoot2">Rehla keeps your progress in your account. <a href="privacy.html">Privacy</a><span id="visitWrap"${VISITS === null ? ' hidden' : ''}> · <span id="visitN">${VISITS === null ? '' : VISITS.toLocaleString('en-GB')}</span> visits</span></div>`;
 }
 function todayMsLine(wk, k){
   const d = wk.find(x => x.k === k);
@@ -3796,37 +3804,75 @@ function applyTheme(name, persist){
   segs.forEach(b => b.classList.toggle('on', b.dataset.themeSet === name));
 }
 
-/* ============ boot ============ */
-window.__dbg = {THREE, scene, world, overlays, camera, sphere, flags: flagCache, get sel(){return sel;}, get S(){return S;}};
+/* ============ boot ============
+   The board is the first screen and needs none of the map, so it goes up first.
+   The 3D engine and the country data arrive behind it, and the globe fills in
+   when they land. That way the app opens on a phone without waiting for ~1.9MB. */
+window.__dbg = { get THREE(){return THREE;}, get scene(){return scene;}, get world(){return world;},
+  get overlays(){return overlays;}, get camera(){return camera;}, get sphere(){return sphere;},
+  flags: flagCache, get sel(){return sel;}, get S(){return S;} };
 scrubExcluded();
-prepare();
-if (sel) ensureFlag(sel);
-/* a link that opens one flight: ?fly=ISR or ?fly=IL or ?fly=israel */
-try{
-  const want = new URLSearchParams(location.search).get('fly');
-  if (want){
-    const k = want.trim().toUpperCase();
-    const c = byId.get(k)
-      || C.find(x => (x.c2 || '').toUpperCase() === k)
-      || C.find(x => (x.en || '').toUpperCase() === k);
-    if (c) sel = c;
-  }
-}catch(e){}
 /* the account's theme wins over whatever this device last used */
 if (S.theme && S.theme !== document.documentElement.dataset.theme) applyTheme(S.theme, false);
-faceHome();
-resize();
 initAds();
-render();
+render();            /* the board, immediately */
 loadVisits();
-requestAnimationFrame(animate);
-/* the map has been drawn: take the loading screen away */
-requestAnimationFrame(() => {
+clearBoot();         /* the app is open: take the loading screen away */
+
+function clearBoot(){
   const b = document.getElementById('boot');
   if (!b) return;
   b.classList.add('gone');
   setTimeout(() => { try{ b.remove(); }catch(e){} }, 420);
-});
+}
+function loadWorld(){
+  return new Promise(res => {
+    if (window.WORLD_COUNTRIES && window.WORLD_COUNTRIES.length) return res(true);
+    const sc = document.createElement('script');
+    sc.src = 'world.js?v=6';
+    sc.onload = () => res(!!(window.WORLD_COUNTRIES && window.WORLD_COUNTRIES.length));
+    sc.onerror = () => res(false);
+    document.head.appendChild(sc);
+  });
+}
+function mapReady(){
+  const m = document.getElementById('mapload');
+  if (m) m.hidden = true;
+}
+(async () => {
+  try{
+    THREE = await import('./three.module.min.js?v=3');
+    buildGlobe();
+    await loadWorld();
+    prepare();
+    /* a link that opens one flight: ?fly=JOR */
+    try{
+      const want = new URLSearchParams(location.search).get('fly');
+      if (want){
+        const k = want.trim().toUpperCase();
+        const c = byId.get(k)
+          || C.find(x => (x.c2 || '').toUpperCase() === k)
+          || C.find(x => (x.en || '').toUpperCase() === k);
+        if (c) sel = c;
+      }
+    }catch(e){}
+    if (sel) ensureFlag(sel);
+    faceHome();
+    resize();
+    render();
+    mapReady();
+    /* the map arrived after the sheet was opened: fill it in, do not leave it
+       showing the loading rows */
+    try{
+      const k = sheet && sheet.dataset ? sheet.dataset.kind : null;
+      if (k && sheet.classList.contains('open')) openSheet(k);
+    }catch(e){}
+    requestAnimationFrame(animate);
+  }catch(e){
+    const m = document.getElementById('mapload');
+    if (m) m.textContent = 'The map could not load. Check the connection and reload.';
+  }
+})();
 // accounts are loaded lazily so a blocked CDN can never stop the app from flying
 loadAuth().then(m => { m.init(); m.onUser(u => {
     /* only offer the form once the auth layer has really answered, so a signed-in
