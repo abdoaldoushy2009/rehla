@@ -483,6 +483,7 @@ const GEOM_KEY = 'rehla.geom.v1';
 let GEOM = null;
 function geomTable(){
   if (GEOM) return GEOM;
+  if (!window.WORLD_COUNTRIES || !window.WORLD_COUNTRIES.length) return {};
   try{
     const raw = localStorage.getItem(GEOM_KEY);
     if (raw){
@@ -503,6 +504,8 @@ function geomTable(){
   return t;
 }
 const prepare = () => {
+  /* the map data may not be here yet (it loads behind the first screen) */
+  if (!window.WORLD_COUNTRIES || !window.WORLD_COUNTRIES.length) return;
   if (!goodPoint(S.home)) S.home = { ...HOME0 };
   if (S.start && !goodPoint(S.start)) S.start = null;
   const H = origin();
@@ -1697,8 +1700,10 @@ function listHTML(){
   const far = C.filter(c => !S.landed[c.id] && c.dist > S.reach && fits(c));
   const chip = (v, label) => `<button data-act="listmax" data-v="${v}" class="${cap === v ? 'on' : ''}">${label}</button>`;
   const seg = `<div class="seg" style="margin:2px 0 10px">${chip(0,'All')}${chip(30,'30 min')}${chip(60,'1 hour')}${chip(120,'2 hours')}</div>`;
-  if (!C.length) return seg + `<div class="loadrows"><i></i><i></i><i></i><i></i><i></i></div>
-    <div class="empty">Loading the countries…</div>`;
+  if (!C.length) return seg + (WORLD_FAILED
+    ? `<div class="empty">The countries did not load. Check the connection and reload.</div>`
+    : `<div class="loadrows"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="empty">Loading the countries…</div>`);
   if (!avail.length && !landed.length && !far.length)
     return seg + `<div class="empty">Nothing fits ${cap} minutes. Raise the filter or study longer.</div>`;
   const soonest = far.slice().sort((a,b) => a.dist - b.dist)[0];
@@ -3929,11 +3934,17 @@ function mapReady(){
   const m = document.getElementById('mapload');
   if (m) m.hidden = true;
 }
+let WORLD_FAILED = false;
+function mapFail(msg){
+  const m = document.getElementById('mapload');
+  if (m){ m.hidden = false; m.textContent = msg; }
+}
 (async () => {
   try{
     THREE = await import('./three.module.min.js?v=3');
     buildGlobe();
-    await loadWorld();
+    const gotWorld = await loadWorld();
+    if (!gotWorld){ WORLD_FAILED = true; mapFail('The map could not load. Check the connection and reload.'); return; }
     prepare();
     /* a link that opens one flight: ?fly=JOR */
     try{
@@ -3959,8 +3970,9 @@ function mapReady(){
     }catch(e){}
     requestAnimationFrame(animate);
   }catch(e){
-    const m = document.getElementById('mapload');
-    if (m) m.textContent = 'The map could not load. Check the connection and reload.';
+    /* no WebGL, or the engine never arrived: say so plainly instead of leaving
+       a blank circle where the globe should be */
+    mapFail('The map could not start on this device. The rest of Rehla still works.');
   }
 })();
 // accounts are loaded lazily so a blocked CDN can never stop the app from flying
