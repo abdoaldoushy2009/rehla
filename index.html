@@ -203,6 +203,8 @@
   .adbox ins{display:block;min-height:90px}
   .bfoot2{padding:16px 4px 0;font-size:11.5px;color:var(--label-3);text-align:center}
   .bfoot2 a{color:var(--accent);text-decoration:none}
+  .bfoot2 .flink{background:none;border:0;padding:0;font:inherit;font-size:11.5px;color:var(--accent);cursor:pointer}
+  .bfoot2 .fdot{margin:0 6px}
 
   #mapload{position:fixed;left:0;right:0;bottom:38%;text-align:center;z-index:3;pointer-events:none;
            font-size:13.5px;font-weight:600;color:var(--label-3)}
@@ -359,10 +361,16 @@
   /* focus mode: the screen that holds a running flight */
   .sheet[data-kind="focuslock"] header.bar .done{display:none}
   .flock{padding:44px 6px 10px;text-align:center}
+  .flockwrap{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;
+    padding:24px;background:var(--page);overflow:auto}
+  .flockwrap[hidden]{display:none}
+  .flockwrap .flock{max-width:520px;width:100%;padding-top:0}
   .flocktag{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--label-3)}
   .flockbig{font-size:76px;font-weight:800;letter-spacing:-.045em;line-height:1;font-variant-numeric:tabular-nums;margin:14px 0 6px}
   .flocksub{font-size:17px;font-weight:600;color:var(--label-2)}
-  .flockline{font-size:14px;color:var(--label-3);margin-top:12px}
+  .flockline{font-size:14px;color:var(--label-3);margin-top:14px}
+  .flockbar{height:6px;border-radius:99px;background:var(--fill-1);overflow:hidden;margin:18px auto 0;max-width:280px}
+  .flockbar i{display:block;height:100%;border-radius:99px;background:var(--accent);transition:width .4s linear}
   .chips{display:flex;gap:6px}
   .chip{font-size:13px;font-weight:500;color:var(--label-2);background:var(--material-chrome);
     -webkit-backdrop-filter:blur(24px) saturate(var(--sat));backdrop-filter:blur(24px) saturate(var(--sat));
@@ -1053,10 +1061,11 @@
 </div>
 
 <div class="modal" id="modal"><div class="backdrop" data-close="1"></div><div class="box" id="modalBox"></div></div>
+<div class="flockwrap" id="flockwrap" hidden><div class="flock" id="flock"></div></div>
 <div class="toast" id="toast"></div>
 <div id="bgPlayer" aria-hidden="true"><iframe id="bgFrame" title="" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" frameborder="0"></iframe></div>
 
 
-<script type="module" src="app.js?v=136"></script>
+<script type="module" src="app.js?v=137"></script>
 </body>
 </html>

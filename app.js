@@ -313,23 +313,59 @@ async function buildShare(){
    plain button. */
 function focusLocked(){ return !!(S.focusMode && S.active && S.active.running); }
 function focusBlocked(){ toast('Focus mode — stop the flight to leave'); }
+const flockFmt = t => { t = Math.max(0, Math.floor(t / 1000));
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(sec).padStart(2, '0'); };
 function focusLockHTML(){
   const a = S.active;
   if (!a) return `<div class="empty">No flight is running.</div>`;
   const c = byId.get(a.id) || { en: 'your flight' };
-  const left = Math.max(0, a.target - elapsed());
-  const done = elapsed();
-  const fmt = t => { t = Math.max(0, Math.floor(t / 1000));
-    const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
-    return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(sec).padStart(2, '0'); };
+  const pct = Math.min(100, elapsed() / a.target * 100).toFixed(1);
   return `<div class="flock">
     <div class="flocktag">Focus mode</div>
-    <div class="flockbig">${fmt(left)}</div>
-    <div class="flocksub">left to ${c.en}</div>
-    <div class="flockline">${fmt(done)} studied · the app keeps you here until you stop</div>
+    <div class="flockbig" id="flockLeft">${flockFmt(Math.max(0, a.target - elapsed()))}</div>
+    <div class="flocksub" id="flockSub">left to ${c.en}</div>
+    <div class="flockbar"><i id="flockFill" style="width:${pct}%"></i></div>
+    <div class="flockline" id="flockDone">${flockFmt(elapsed())} studied</div>
     <button class="btn ghost block" data-act="focusstop" style="margin-top:26px">Stop the flight</button>
     <div class="formula" style="text-align:center;margin-top:14px">Stopping the flight is the way out. Focus mode goes off with it.</div>
   </div>`;
+}
+/* The lock screen: one screen for the length of the flight. Fullscreen and the
+   kept-awake screen are the browser's to give or refuse; what is certain is that
+   every door in the app leads back here until the flight stops. */
+function focusTick(){
+  const a = S.active; if (!a) return;
+  const e = elapsed();
+  const left = document.getElementById('flockLeft'), done = document.getElementById('flockDone'),
+        sub = document.getElementById('flockSub'), fill = document.getElementById('flockFill');
+  if (left) left.textContent = flockFmt(Math.max(0, a.target - e));
+  if (done) done.textContent = flockFmt(e) + ' studied';
+  if (sub){ const c = byId.get(a.id); sub.textContent = 'left to ' + (c ? c.en : 'your flight'); }
+  if (fill) fill.style.width = Math.min(100, e / a.target * 100).toFixed(1) + '%';
+}
+function paintFocusLock(){
+  const wrap = document.getElementById('flockwrap'), box = document.getElementById('flock');
+  if (!wrap || !box) return;
+  if (!focusLocked()){
+    if (!wrap.hidden){ wrap.hidden = true; box.innerHTML = ''; }
+    return;
+  }
+  if (wrap.hidden){ box.innerHTML = focusLockHTML(); wrap.hidden = false; }
+  focusTick();
+}
+async function focusEnter(){
+  try{ closeSheet(); }catch(e){}
+  paintFocusLock();
+  try{
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen)
+      await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+  }catch(e){}   /* iPhone Safari has no page fullscreen: the screen still holds him */
+  try{ if (PLAY.playing) playerCmd('pauseVideo'); }catch(e){}
+}
+function focusExit(){
+  try{ if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen(); }catch(e){}
+  paintFocusLock();
 }
 
 function shareHTML(){
@@ -1305,6 +1341,7 @@ function render(){
   renderChips();
   renderPanel();
   renderBoard();
+  paintFocusLock();
   if (sel) ensureFlag(sel);   // start the flag before the texture is drawn
   wireSubjFade();
   drawEarth();
@@ -1324,7 +1361,14 @@ function dailyGet(){
 function renderPanel(){
   const a = S.active;
   if (a){
-    const c = byId.get(a.id); if (!c){ S.active = null; save(); return renderPanel(); }
+    const c = byId.get(a.id);
+    if (!c){
+      /* the country table loads behind the first screen: an id it cannot look
+         up yet is not a bad id, and a flight that survives a reload must not be
+         thrown away because the map was a moment late */
+      if (!C.length) return;
+      S.active = null; save(); return renderPanel();
+    }
     const paused = !a.running;
     panel.innerHTML = `<div class="card">
       <div class="dest">${flagHTML(c,'lg')}<div><div class="nm">${c.en}</div>
@@ -1344,7 +1388,10 @@ function renderPanel(){
         <button class="btn ${paused?'primary':'ghost'} grow" data-act="${paused?'resume':'pause'}">
           ${paused ? 'Resume flight' : 'Pause'}</button>
         <button class="btn ghost" data-act="abort">End</button></div>
-        <div class="notice">The screen stays awake and the app runs fullscreen. If you leave the page, the clock keeps the true time and picks up where it should.</div>`}
+        <div class="notice">The screen is kept awake where the browser allows it. If you leave the page, the clock keeps the true time and picks up where it should.</div>`}
+      <div class="examrow"><div class="grow"><div class="nm">Focus mode</div>
+        <div class="meta">${S.focusMode ? 'On — the app keeps you on this flight until you stop it.' : 'Off — you can move around while the timer runs.'}</div></div>
+        <button class="switch ${S.focusMode?'on':''}" data-act="focus" aria-label="Focus mode"><i></i></button></div>
     </div>`;
     hintEl.style.opacity = 0;
     return;
@@ -1440,6 +1487,7 @@ function tickTimer(){
   if (t) t.textContent = fmtClock(a.target - e);
   if (p) p.style.width = Math.min(100, e / a.target * 100).toFixed(1) + '%';
   if (l && a.running) l.textContent = fmtDur(Math.ceil((a.target - e) / 60000)) + ' left';
+  focusTick();
   if (now - lastArc > 1500){ lastArc = now; updateFlightArc(Math.min(1, e / a.target)); }
 }
 
@@ -2633,7 +2681,7 @@ function boardHTML(){
     <div class="bcard"><div class="bsub">Subjects</div>${radarSVG()}</div>
     ${adSlot('board')}
   </div>
-  <div class="bfoot2">Rehla keeps your progress in your account. <a href="privacy.html">Privacy</a><span id="visitWrap"${VISITS === null ? ' hidden' : ''}> · <span id="visitN">${VISITS === null ? '' : VISITS.toLocaleString('en-GB')}</span> visits</span></div>`;
+  <div class="bfoot2"><button class="flink" data-act="shareopen">Share your journey</button><span class="fdot">·</span><a href="privacy.html">Privacy</a><span id="visitWrap"${VISITS === null ? ' hidden' : ''}> · <span id="visitN">${VISITS === null ? '' : VISITS.toLocaleString('en-GB')}</span> visits</span></div>`;
 }
 function todayMsLine(wk, k){
   const d = wk.find(x => x.k === k);
@@ -2660,6 +2708,7 @@ function navHTML(){
     ['crew','Crew', 'Fly together on this device', String(crewList().length)],
     ['listen','Listen', 'Any YouTube link, playing while you fly', S.listen ? 'on' : ''],
     ['habits','Habits', habList().length ? `${habList().length} habits, ${habTick()} ticks this month` : 'Your own habits, day by day', habOverall() + '%'],
+    ['share','Share', 'Your journey as a card you can post', ''],
     ['privacy','Privacy', 'What Rehla stores and what it does not', ''],
     ['account','Account', ACCOUNT.user ? (ACCOUNT.user.email || ACCOUNT.user.displayName || 'signed in') : 'Save your progress and keep it on every device', ACCOUNT.user ? (ACCOUNT.sync === 'ok' ? 'saved' : 'not saving') : 'guest']
   ];
@@ -3535,6 +3584,7 @@ document.addEventListener('click', e => {
     if (a === 'account'){ openSheet('account'); return; }
     if (a === 'go'){
       const to = actEl.dataset.to;
+      if (to === 'share'){ SHARE_URL = ''; openSheet('share'); return; }
       if (to === 'privacy'){ location.href = 'privacy.html'; return; }
       if (focusLocked()){ focusBlocked(); return; }
       if (to === 'board'){ VIEW = 'board'; closeSheet(); render(); return; }
@@ -3658,11 +3708,14 @@ document.addEventListener('click', e => {
       return;
     }
     if (a === 'focus'){
-      S.focusMode = !S.focusMode; save(); renderPanel();
-      if (S.focusMode){ if (S.active && S.active.running) focusEnter(); toast('Focus mode on — fullscreen, and the music pauses'); }
-      else { focusExit(); toast('Focus mode off'); }
+      S.focusMode = !S.focusMode; save(); render();
+      if (S.focusMode){
+        if (S.active && S.active.running) focusEnter();
+        else toast('Focus mode on — it holds you in the flight once you start');
+      } else { focusExit(); toast('Focus mode off'); }
       return;
     }
+    if (a === 'focusstop'){ S.focusMode = false; abortFlight(); return; }
     if (a === 'shareopen'){ SHARE_URL = ''; openSheet('share'); return; }
     if (a === 'sharepick'){ SHARE_PICK = actEl.dataset.p || 'li-post'; SHARE_URL = ''; openSheet('share'); return; }
     if (a === 'sharesend'){ shareSend(); return; }
@@ -3966,6 +4019,9 @@ function mapFail(msg){
       }
     }catch(e){}
     if (sel) ensureFlag(sel);
+    /* a flight that was running when the page closed opens on the flight, not
+       on the board: the timer is the screen that matters then */
+    if (S.active) VIEW = 'globe';
     faceHome();
     resize();
     render();
