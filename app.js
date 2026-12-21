@@ -2704,11 +2704,11 @@ function navHTML(){
     ['board','Your board', 'Hours, streak, habits, water, sleep and the week', ''],
     ['globe','Map', 'The globe, and every country you can reach', ''],
     ['countries','Countries', `${C.length} countries · distance and flight time`, ''],
+    ['share','Share', 'Your journey as a card you can post', ''],
     ['passport','Passport', landed ? `${landed} landed, with dates` : 'Every country you land, with dates', String(landed)],
     ['crew','Crew', 'Fly together on this device', String(crewList().length)],
     ['listen','Listen', 'Any YouTube link, playing while you fly', S.listen ? 'on' : ''],
     ['habits','Habits', habList().length ? `${habList().length} habits, ${habTick()} ticks this month` : 'Your own habits, day by day', habOverall() + '%'],
-    ['share','Share', 'Your journey as a card you can post', ''],
     ['privacy','Privacy', 'What Rehla stores and what it does not', ''],
     ['account','Account', ACCOUNT.user ? (ACCOUNT.user.email || ACCOUNT.user.displayName || 'signed in') : 'Save your progress and keep it on every device', ACCOUNT.user ? (ACCOUNT.sync === 'ok' ? 'saved' : 'not saving') : 'guest']
   ];
