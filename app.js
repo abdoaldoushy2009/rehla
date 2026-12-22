@@ -1643,7 +1643,10 @@ const sheet = $('sheet'), sheetTitle = $('sheetTitle'), sheetContent = $('sheetC
    flight screen when he has asked for the song there. Anywhere else it is not
    playing at all, because YouTube's terms do not allow a hidden player. */
 function playerShouldShow(){
-  if (!NOW) return false;
+  if (!NOW || NOW.kind === 'audio') return false;
+  /* nothing is drawn until he presses play: no empty player rectangle sitting
+     on the page, and nothing playing out of a player that is not on screen */
+  if (!PLAY.playing) return false;
   if (sheet.classList.contains('open')) return sheet.dataset.kind === 'listen';
   return !!(S.flightSong && S.active && VIEW === 'globe');
 }
@@ -1651,7 +1654,26 @@ function syncPlayerChrome(){
   const box = document.getElementById('bgPlayer');
   if (!box) return;
   const on = playerShouldShow();
-  if (!on && PLAY.playing){ try{ playerCmd('pauseVideo'); }catch(e){} PLAY.playing = false; }
+  /* the artwork holds the same slot until the video is actually playing */
+  const poster = document.getElementById('playerPoster');
+  if (poster){
+    const wantPoster = false && !!(NOW && NOW.kind !== 'audio' && !PLAY.playing &&
+      (sheet.classList.contains('open') ? sheet.dataset.kind === 'listen'
+        : !!(S.flightSong && S.active && VIEW === 'globe')));
+    if (wantPoster){
+      const art = NOW.art || (NOW.kind === 'playlist' ? '' : `https://i.ytimg.com/vi/${NOW.id}/hqdefault.jpg`);
+      poster.style.backgroundImage = art ? `url("${art}")` : 'none';
+      poster.textContent = art ? '' : (NOW.kind === 'spotify' ? 'Spotify' : '♪');
+      poster.hidden = false;
+    } else if (!poster.hidden){ poster.hidden = true; poster.textContent = ''; poster.style.backgroundImage = 'none'; }
+    document.body.classList.toggle('posteron', wantPoster);
+  }
+  /* only a hidden YouTube or Spotify player has to stop; his own audio is meant
+     to keep playing when the screen changes */
+  if (!on && PLAY.playing && NOW && NOW.kind !== 'audio'){
+    try{ playerCmd('pauseVideo'); }catch(e){}
+    PLAY.playing = false;
+  }
   box.classList.toggle('on', on);
   document.body.classList.toggle('playeron', on);
   box.setAttribute('aria-hidden', on ? 'false' : 'true');
@@ -2744,6 +2766,13 @@ function navHTML(){
 /* ============ listen: any YouTube link ============ */
 /* He changed this: songs are fine. Paste any YouTube link and it plays here.
    Saved links live with the rest of the progress, so they follow the account. */
+/* Spotify playlists play through Spotify's own embed: their player, their rules.
+   The audio is never pulled out of it. */
+const spotifyId = (url) => {
+  const u = String(url || '').trim();
+  const m = u.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(playlist|album|track)\/([A-Za-z0-9]{16,})/);
+  return m ? { kind: m[1], id: m[2] } : null;
+};
 const ytId = (url) => {
   const u = String(url || '').trim();
   if (!u) return null;
@@ -2767,6 +2796,16 @@ if (!S.listenSeeded){
 }
 /* YouTube will say what a video is called, if asked; when it will not, the row
    keeps its plain label rather than inventing one */
+/* Spotify will say what a playlist is called, without a key */
+async function spotifyTitle(sp){
+  try{
+    const r = await fetch('https://open.spotify.com/oembed?url=' + encodeURIComponent('https://open.spotify.com/' + sp.kind + '/' + sp.id));
+    if (!r.ok) return;
+    const j = await r.json();
+    const row = (S.listenLinks || []).find(x => x && x.kind === 'spotify' && x.id === sp.id);
+    if (row && j && j.title && !row.title){ row.title = String(j.title).slice(0, 120); save(); if (sheet.dataset.kind === 'listen') openSheet('listen'); }
+  }catch(e){}
+}
 const TITLE_TRIED = new Set();
 async function fetchTitle(id){
   if (TITLE_TRIED.has(id)) return;
@@ -2803,6 +2842,33 @@ function askPlayer(){
   if (!f || !f.contentWindow) return;
   try{ f.contentWindow.postMessage(JSON.stringify({ event:'listening', id:'bgFrame', channel:'widget' }), '*'); }catch(e){}
 }
+/* seek by dragging the bar, not only by tapping it: one rule for the YouTube
+   player and for his own audio */
+function seekFrom(bar, clientX){
+  const box = bar.getBoundingClientRect();
+  const f = Math.max(0, Math.min(1, (clientX - box.left) / box.width));
+  if (NOW && NOW.kind === 'audio'){
+    if (PLAY.dur){ try{ AUDIO.currentTime = f * PLAY.dur; }catch(e){} PLAY.t = f * PLAY.dur; paintPlayer(); }
+    return;
+  }
+  if (PLAY.dur){ PLAY.t = f * PLAY.dur; playerCmd('seekTo', [PLAY.t, true]); paintPlayer(); }
+}
+document.addEventListener('pointerdown', e => {
+  const bar = e.target && e.target.closest ? e.target.closest('[data-act="pseek"]') : null;
+  if (!bar) return;
+  e.preventDefault();
+  try{ bar.setPointerCapture(e.pointerId); }catch(err){}
+  seekFrom(bar, e.clientX);
+  const move = ev => seekFrom(bar, ev.clientX);
+  const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', up);
+}, { passive:false });
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t && t.id === 'ytFile' && t.files && t.files[0]) addAudioFile(t.files[0]);
+});
 window.addEventListener('message', e => {
   if (!e.origin || e.origin.indexOf('youtube') < 0) return;
   let d = e.data;
@@ -2822,16 +2888,34 @@ const mmss = s => { s = Math.max(0, Math.round(s || 0)); const m = Math.floor(s 
 function paintPlayer(){
   const fill = document.getElementById('plFill'), cur = document.getElementById('plCur'),
         dur = document.getElementById('plDur'), btn = document.getElementById('plPlay');
-  if (fill && PLAY.dur) fill.style.width = Math.max(0, Math.min(100, PLAY.t / PLAY.dur * 100)) + '%';
+  if (fill && PLAY.dur){
+    const pct = Math.max(0, Math.min(100, PLAY.t / PLAY.dur * 100));
+    fill.style.width = pct + '%';
+    const th = document.getElementById('plThumb'); if (th) th.style.left = pct + '%';
+  }
   if (cur) cur.textContent = PLAY.ready ? mmss(PLAY.t) : '--:--';
   if (dur) dur.textContent = PLAY.dur ? mmss(PLAY.dur) : '--:--';
   if (btn) btn.setAttribute('aria-label', PLAY.playing ? 'Pause' : 'Play');
   if (btn) btn.classList.toggle('paused', !PLAY.playing);
   syncPlayerChrome();
 }
+function playSpotify(x){
+  const f = playerFrame();
+  if (!f) return;
+  try{ AUDIO.pause(); }catch(e){}
+  AUDIO_ITEM = null;
+  NOW = { kind:'spotify', spot: x.spot || 'playlist', id: x.id, title: x.title || 'Spotify playlist' };
+  S.listenNow = NOW; save();
+  PLAY.t = 0; PLAY.dur = 0; PLAY.ready = false; PLAY.playing = true;
+  f.onload = null;
+  f.src = 'https://open.spotify.com/embed/' + (x.spot || 'playlist') + '/' + x.id + '?utm_source=generator';
+  syncPlayerChrome(); paintPlayer();
+}
 function playNow(x){
   const f = playerFrame();
   if (!f || !x) return;
+  try{ AUDIO.pause(); }catch(e){}
+  AUDIO_ITEM = null;
   NOW = { kind: x.kind, id: x.id, title: x.title || '' };
   S.listenNow = NOW; save();
   PLAY.t = 0; PLAY.dur = 0; PLAY.ready = false; PLAY.playing = true;
@@ -2847,6 +2931,8 @@ function refreshPlayerUI(){
 function stopNow(){
   const f = playerFrame();
   if (f) f.src = 'about:blank';
+  try{ AUDIO.pause(); AUDIO.removeAttribute('src'); AUDIO.load(); }catch(e){}
+  AUDIO_ITEM = null;
   PLAY.playing = false; PLAY.t = 0; PLAY.dur = 0; PLAY.ready = false;
   NOW = null; S.listenNow = null; save();
   syncPlayerChrome();
@@ -2874,7 +2960,9 @@ function nowPlayingHTML(){
   const pct = PLAY.dur ? Math.max(0, Math.min(100, PLAY.t / PLAY.dur * 100)) : 0;
   return `<div class="np">
     <div class="np-top">
-      <div class="np-art">${NOW.kind === 'playlist' ? '<span>List</span>'
+      <div class="np-art">${NOW.art ? `<img src="${NOW.art}" alt="">`
+        : NOW.kind === 'playlist' ? '<span>List</span>'
+        : NOW.kind === 'audio' ? '<span>♪</span>'
         : `<img src="https://i.ytimg.com/vi/${NOW.id}/mqdefault.jpg" alt="" loading="lazy">`}</div>
       <div class="grow"><div class="np-title">${NOW.title || 'Playing'}</div>
         <div class="np-sub">Rehla · study flight</div></div>
@@ -2885,7 +2973,7 @@ function nowPlayingHTML(){
       </button>
     </div>
     <div class="pl-bar" data-act="pseek" role="slider" aria-label="Seek" tabindex="0">
-      <div class="pl-track"><i id="plFill" style="width:${pct}%"></i></div>
+      <div class="pl-track"><i id="plFill" style="width:${pct}%"></i><span class="pl-thumb" id="plThumb" style="left:${pct}%"></span></div>
       <div class="pl-times"><span id="plCur">${PLAY.ready ? mmss(PLAY.t) : '--:--'}</span><span id="plDur">${PLAY.dur ? mmss(PLAY.dur) : '--:--'}</span></div>
     </div>
     <div class="pl-ctrls">
@@ -2898,27 +2986,188 @@ function nowPlayingHTML(){
     </div>
   </div>`;
 }
+
+/* ============ audio: the person's own files and links ============
+   A plain HTML5 audio element, so it keeps playing when the screen changes —
+   this is his own music, not YouTube's, and nothing here touches YouTube. */
+const AUDIO = new Audio();
+AUDIO.preload = 'metadata';
+let AUDIO_ITEM = null;
+const AUDIO_FAILED = new Set();
+const IDB_NAME = 'rehla.audio';
+let idbP = null;
+function idb(){
+  if (idbP) return idbP;
+  idbP = new Promise((res, rej) => {
+    let r; try{ r = indexedDB.open(IDB_NAME, 1); }catch(e){ rej(e); return; }
+    r.onupgradeneeded = () => { try{ r.result.createObjectStore('files'); }catch(e){} };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+  return idbP;
+}
+async function idbPut(id, blob){
+  const db = await idb();
+  return new Promise((res, rej) => { const tx = db.transaction('files','readwrite');
+    tx.objectStore('files').put(blob, id); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+}
+async function idbGet(id){
+  const db = await idb();
+  return new Promise((res, rej) => { const tx = db.transaction('files','readonly');
+    const q = tx.objectStore('files').get(id); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+}
+async function idbDel(id){
+  try{ const db = await idb(); const tx = db.transaction('files','readwrite');
+    tx.objectStore('files').delete(id); }catch(e){}
+}
+/* a file kept on the device comes back after a reload as a fresh object URL */
+async function hydrateAudio(){
+  for (const x of (S.listenLinks || [])){
+    if (x && x.kind === 'audio' && x.src === 'file' && !x._url){
+      try{ const blob = await idbGet(x.id); if (blob) x._url = URL.createObjectURL(blob); }catch(e){}
+    }
+  }
+  if (S.listenNow && S.listenNow.kind === 'audio'){
+    const row = (S.listenLinks || []).find(x => x && x.id === S.listenNow.id);
+    if (row) AUDIO_ITEM = row;
+  }
+}
+/* the tags inside the file, where the file has them; nothing is invented */
+const b64 = u8 => { let s = ''; const CH = 0x8000;
+  for (let i = 0; i < u8.length; i += CH) s += String.fromCharCode.apply(null, u8.subarray(i, i + CH));
+  return btoa(s); };
+function id3Text(u8, enc){
+  try{
+    if (enc === 1 || enc === 2){
+      let s = ''; for (let i = 0; i + 1 < u8.length; i += 2) s += String.fromCharCode(u8[i] | (u8[i+1] << 8));
+      return s.replace(/\u0000+$/,'').trim();
+    }
+    const t = new TextDecoder(enc === 3 ? 'utf-8' : 'iso-8859-1').decode(u8);
+    return t.replace(/\u0000+$/,'').trim();
+  }catch(e){ return ''; }
+}
+async function readTags(file){
+  const out = {};
+  try{
+    const buf = new Uint8Array(await file.slice(0, 640 * 1024).arrayBuffer());
+    if (!(buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33)) return out;
+    const ver = buf[3];
+    const size = (buf[6] << 21) | (buf[7] << 14) | (buf[8] << 7) | buf[9];
+    let p = 10;
+    while (p + 10 < buf.length && p < size + 10){
+      const id = String.fromCharCode(buf[p], buf[p+1], buf[p+2], buf[p+3]);
+      if (!/^[A-Z0-9]{4}$/.test(id)) break;
+      const fsz = ver >= 4
+        ? ((buf[p+4] << 21) | (buf[p+5] << 14) | (buf[p+6] << 7) | buf[p+7])
+        : ((buf[p+4] << 24) | (buf[p+5] << 16) | (buf[p+6] << 8) | buf[p+7]);
+      const start = p + 10;
+      if (fsz <= 0 || start + fsz > buf.length) break;
+      if (id === 'TIT2' || id === 'TPE1'){
+        const enc = buf[start];
+        const txt = id3Text(buf.slice(start + 1, start + fsz), enc);
+        if (txt) out[id === 'TIT2' ? 'title' : 'artist'] = txt.slice(0, 120);
+      } else if (id === 'APIC' && !out.art){
+        let q = start + 1;
+        while (q < start + fsz && buf[q] !== 0) q++;
+        const mime = String.fromCharCode.apply(null, buf.slice(start + 1, q)) || 'image/jpeg';
+        q++; q++;                                   /* picture type byte */
+        while (q < start + fsz && buf[q] !== 0) q++; /* description */
+        q++;
+        const data = buf.slice(q, start + fsz);
+        if (data.length > 40 && data.length < 900 * 1024) out.art = 'data:' + mime + ';base64,' + b64(data);
+      }
+      p = start + fsz;
+    }
+  }catch(e){}
+  return out;
+}
+const AUDIO_EXT = /\.(mp3|m4a|aac|ogg|oga|opus|wav|flac)(\?|#|$)/i;
+function audioUrlTitle(u){
+  try{ const n = decodeURIComponent((new URL(u)).pathname.split('/').pop() || '');
+    return n.replace(AUDIO_EXT, '').replace(/[_+]+/g, ' ').trim().slice(0, 90) || 'Your link'; }
+  catch(e){ return 'Your link'; }
+}
+async function addAudioFile(file){
+  if (!file) return;
+  const id = 'a' + Date.now().toString(36);
+  try{ await idbPut(id, file); }catch(e){ toast('That file could not be kept on this device'); return; }
+  const tags = await readTags(file);
+  const item = { kind:'audio', src:'file', id, file: file.name,
+    title: tags.title || file.name.replace(AUDIO_EXT, '').replace(/[_]+/g, ' ').slice(0, 90),
+    artist: tags.artist || '', art: tags.art || '', at: Date.now() };
+  item._url = URL.createObjectURL(file);
+  S.listenLinks = (S.listenLinks || []).concat([item]);
+  save(); openSheet('listen');
+  if (!AUDIO_ITEM) playAudio(item);
+}
+function playAudio(x){
+  const src = x._url || x.url || '';
+  if (!src){ toast('That file is missing from this device'); return; }
+  AUDIO_ITEM = x;
+  NOW = { kind:'audio', id:x.id, title:x.title || x.file || 'Your track', art:x.art || '', src };
+  S.listenNow = { kind:'audio', id:x.id, title:NOW.title, art:NOW.art, src }; save();
+  PLAY.t = 0; PLAY.dur = 0; PLAY.ready = false; PLAY.playing = true;
+  try{ AUDIO.pause(); }catch(e){}
+  AUDIO.src = src;
+  const p = AUDIO.play();
+  if (p && p.catch) p.catch(() => { PLAY.playing = false; AUDIO_FAILED.add(x.id);
+    toast('That track did not play. Check the file or the link.'); refreshPlayerUI(); });
+  setMediaSession(NOW); syncPlayerChrome(); paintPlayer(); refreshPlayerUI();
+}
+AUDIO.addEventListener('loadedmetadata', () => { PLAY.ready = true; PLAY.dur = AUDIO.duration || 0; paintPlayer(); });
+AUDIO.addEventListener('timeupdate', () => { PLAY.t = AUDIO.currentTime || 0; PLAY.ready = true; paintPlayer(); });
+AUDIO.addEventListener('play', () => { PLAY.playing = true; paintPlayer(); });
+AUDIO.addEventListener('pause', () => { PLAY.playing = false; paintPlayer(); });
+AUDIO.addEventListener('ended', () => { PLAY.playing = false; nextTrack(); });
+AUDIO.addEventListener('error', () => {
+  if (!AUDIO_ITEM) return;
+  AUDIO_FAILED.add(AUDIO_ITEM.id); PLAY.playing = false;
+  toast('That track did not play. Check the file or the link.');
+  refreshPlayerUI();
+});
+function audioToggle(){
+  if (!AUDIO_ITEM && NOW && NOW.kind === 'audio'){
+    const row = (S.listenLinks || []).find(x => x && x.id === NOW.id); if (row) AUDIO_ITEM = row;
+  }
+  if (!AUDIO_ITEM) return false;
+  if (AUDIO.paused){ const p = AUDIO.play(); if (p && p.catch) p.catch(() => toast('That track did not play.')); }
+  else AUDIO.pause();
+  return true;
+}
+function audioSeek(frac){ if (PLAY.dur){ try{ AUDIO.currentTime = frac * PLAY.dur; }catch(e){} } }
+function nextTrack(step){
+  const links = listenLinks();
+  const i = links.findIndex(x => x.id === (NOW && NOW.id));
+  const j = i + (step || 1);
+  if (links[j]){ startItem(links[j]); return true; }
+  return false;
+}
+function startItem(x){
+  if (x.kind === 'audio') playAudio(x);
+  else if (x.kind === 'spotify') playSpotify(x);
+  else playNow(x);
+}
+
 function playerHTML(){
   const links = listenLinks();
   const i = links.findIndex(x => x.id === NOW.id);
-  const cover = NOW.kind === 'playlist'
-    ? ''
-    : `<img src="https://i.ytimg.com/vi/${NOW.id}/mqdefault.jpg" alt="" loading="lazy"
+  const cover = NOW.art ? `<img src="${NOW.art}" alt="">`
+    : NOW.kind === 'playlist' ? '<span>Playlist</span>'
+    : NOW.kind === 'audio' ? '<span>♪</span>'
+    : NOW.kind === 'spotify' ? '<span>Spotify</span>'
+    : `<img src="https://i.ytimg.com/vi/${NOW.id}/hqdefault.jpg" alt="" loading="lazy"
          onerror="this.style.display='none'">`;
   const prev = i > 0 ? links[i - 1] : null;
   const next = i >= 0 && i < links.length - 1 ? links[i + 1] : null;
   const pct = PLAY.dur ? Math.max(0, Math.min(100, PLAY.t / PLAY.dur * 100)) : 0;
-  return `<div class="pl">
-    <div class="pl-top">
-      <div class="pl-cover${NOW.kind === 'playlist' ? ' list' : ''}">${cover}</div>
-      <div class="pl-meta">
-        <div class="pl-title">${NOW.title || 'Playing'}</div>
-        <div class="pl-sub">Rehla · study flight</div>
-      </div>
-      <button class="pl-x" data-act="listenstop" aria-label="Stop">✕</button>
-    </div>
+  const compact = PLAY.playing && NOW.kind !== 'audio' && playerShouldShow();
+  return `<div class="pl${compact ? ' compact' : ''}">
+    <button class="pl-x" data-act="listenstop" aria-label="Stop">✕</button>
+    <div class="pl-art">${cover}</div>
+    <div class="pl-name">${NOW.title || 'Playing'}</div>
+    <div class="pl-artist">${NOW.artist || (NOW.kind === 'audio' ? 'Your own track' : NOW.kind === 'spotify' ? 'Spotify' : 'Rehla · study flight')}</div>
     <div class="pl-bar" data-act="pseek" role="slider" aria-label="Seek" tabindex="0">
-      <div class="pl-track"><i id="plFill" style="width:${pct}%"></i></div>
+      <div class="pl-track"><i id="plFill" style="width:${pct}%"></i><span class="pl-thumb" id="plThumb" style="left:${pct}%"></span></div>
       <div class="pl-times"><span id="plCur">${PLAY.ready ? mmss(PLAY.t) : '--:--'}</span><span id="plDur">${PLAY.dur ? mmss(PLAY.dur) : '--:--'}</span></div>
     </div>
     <div class="pl-ctrls">
@@ -2934,7 +3183,7 @@ function playerHTML(){
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5v14M4 5.5v13L14.5 12z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
       </button>
     </div>
-    <div class="pl-note">The player stays on this screen while it plays. YouTube does not allow a hidden player.</div>
+    <div class="pl-note">${NOW.kind === 'audio' ? 'Your own track. It keeps playing when you leave this screen.' : 'The player stays on this screen while it plays. YouTube does not allow a hidden player.'}</div>
   </div>`;
 }
 function listenHTML(){
@@ -2947,22 +3196,34 @@ function listenHTML(){
   /* a row with no title yet asks YouTube once for the real name */
   links.filter(x => !x.title && x.kind === 'video').slice(0, 3).forEach(x => fetchTitle(x.id));
   const playingId = NOW ? NOW.id : null;
+  const art = x => x.art ? `<img src="${x.art}" alt="">`
+    : x.kind === 'playlist' ? '<span>Playlist</span>'
+    : x.kind === 'spotify' ? '<span>Spotify</span>'
+    : x.kind === 'audio' ? '<span>♪</span>'
+    : `<img src="https://i.ytimg.com/vi/${x.id}/mqdefault.jpg" alt="" loading="lazy">`;
+  const kindLabel = x => x.kind === 'playlist' ? 'YouTube playlist'
+    : x.kind === 'spotify' ? 'Spotify · ' + (x.spot || 'playlist')
+    : x.kind === 'audio' ? (x.src === 'file' ? 'From your phone' : 'Audio link')
+    : 'Video';
+  const failed = x => AUDIO_FAILED.has(x.id);
   const card = (x, i) => `<div class="item lrow">
-      <div class="lthumb${x.kind === 'playlist' ? ' list' : ''}">${x.kind === 'playlist'
-        ? '<span>Playlist</span>'
-        : `<img src="https://i.ytimg.com/vi/${x.id}/mqdefault.jpg" alt="" loading="lazy">`}</div>
-      <div class="grow"><div class="nm">${x.title || (x.kind === 'playlist' ? 'YouTube playlist' : 'YouTube video')}</div>
-        <div class="meta">${x.kind === 'playlist' ? 'Playlist' : 'Video'}</div></div>
-      ${x.id === playingId
+      <div class="lthumb${x.kind === 'playlist' ? ' list' : (x.art ? '' : (x.kind === 'audio' ? ' audio' : ''))}">${art(x)}</div>
+      <div class="grow"><div class="nm">${x.title || x.file || (x.kind === 'playlist' ? 'YouTube playlist' : x.kind === 'audio' ? 'Your track' : 'YouTube video')}</div>
+        <div class="meta">${failed(x) ? 'Could not play — check the file or link' : kindLabel(x)}${x.artist ? ' · ' + x.artist : ''}</div></div>
+      ${x.id === playingId && !failed(x)
         ? `<span class="tag">${PLAY.playing ? 'Playing' : 'Paused'}</span>`
         : `<button class="btn ghost sm" data-act="listenplay" data-id="${x.id}">Play</button>`}
       <button class="sharelink" data-act="listenrm" data-id="${x.id}" aria-label="Remove">✕</button></div>`;
 
   return `${NOW ? playerHTML() : ''}
-    <div class="sec">Add a link</div>
-    <div class="crewadd"><input id="ytUrl" type="url" inputmode="url" placeholder="Paste a YouTube link" autocomplete="off">
+    <div class="sec">Add a song from your phone</div>
+    <button class="btn ghost block" data-act="listenfile">Choose an audio file</button>
+    <input id="ytFile" type="file" accept="audio/*,.mp3,.m4a,.aac,.ogg,.opus,.wav,.flac" hidden>
+    <div class="sub" style="margin:8px 4px 0">Your own file stays on this device. It keeps playing when you leave this screen.</div>
+    <div class="sec">Or add a link</div>
+    <div class="crewadd"><input id="ytUrl" type="url" inputmode="url" placeholder="YouTube or audio file link" autocomplete="off">
       <button class="btn primary" data-act="listenadd">Add</button></div>
-    <div class="sub" style="margin:8px 4px 0">A video or a whole playlist. It plays here, on this screen, and stays in your list until you remove it.</div>
+    <div class="sub" style="margin:8px 4px 0">A YouTube video or playlist plays here, on this screen. A direct audio link (mp3, m4a, ogg, wav) keeps playing while you study.</div>
     ${links.length
       ? `<div class="sec">Your music</div><div class="list">${links.map(card).join('')}</div>`
       : `<div class="empty inline" style="margin-top:14px">Nothing added yet. Paste a link above and it shows up here.</div>`}
@@ -3751,15 +4012,36 @@ document.addEventListener('click', e => {
     }
     if (a === 'listenadd'){
       const box = $('ytUrl');
-      const parsed = ytId(box ? box.value : '');
-      if (!parsed){ toast('That is not a YouTube link'); return; }
+      const raw = (box ? box.value : '').trim();
+      if (!raw){ toast('Paste a YouTube link or an audio file link'); return; }
+      const sp = spotifyId(raw);
       const list = S.listenLinks || [];
+      if (sp){
+        if (list.some(x => x.kind === 'spotify' && x.id === sp.id)){ toast('Already added'); return; }
+        const item = { kind:'spotify', spot: sp.kind, id: sp.id, title:'', at: Date.now() };
+        S.listenLinks = list.concat([item]); save(); openSheet('listen');
+        setTimeout(() => spotifyTitle(sp), 30);
+        return;
+      }
+      const parsed = ytId(raw);
+      if (!parsed){
+        /* a direct audio link: mp3, m4a, aac, ogg, opus, wav, flac */
+        if (AUDIO_EXT.test(raw) && /^https?:\/\//i.test(raw)){
+          if (list.some(x => x.kind === 'audio' && x.url === raw)){ toast('Already added'); return; }
+          const item = { kind:'audio', src:'url', id:'u' + Date.now().toString(36), url: raw,
+            title: audioUrlTitle(raw), artist:'', art:'', at: Date.now() };
+          S.listenLinks = list.concat([item]); save(); openSheet('listen');
+          return;
+        }
+        toast('That is not a YouTube link or an audio file link'); return;
+      }
       if (list.some(x => x.id === parsed.id)){ toast('Already added'); return; }
       S.listenLinks = list.concat([{ kind: parsed.kind, id: parsed.id, title: '', at: Date.now() }]);
       if (parsed.kind === 'video') setTimeout(() => fetchTitle(parsed.id), 30);
       save(); openSheet('listen');
       return;
     }
+    if (a === 'listenfile'){ const inp = $('ytFile'); if (inp) inp.click(); return; }
     if (a === 'habcolor'){ HAB_PICK = actEl.dataset.c || HAB_COLORS[0]; openSheet('habits'); return; }
     if (a === 'habadd'){
       const box = $('habName');
@@ -3815,15 +4097,13 @@ document.addEventListener('click', e => {
     if (a === 'sharesend'){ shareSend(); return; }
     if (a === 'sharesave'){ shareSave(); return; }
     if (a === 'ptoggle'){
+      if (NOW && NOW.kind === 'audio'){ audioToggle(); refreshPlayerUI(); return; }
       if (PLAY.playing){ playerCmd('pauseVideo'); PLAY.playing = false; }
       else { playerCmd('playVideo'); PLAY.playing = true; }
       paintPlayer(); refreshPlayerUI(); return;
     }
     if (a === 'pnext' || a === 'pprev'){
-      const links = listenLinks();
-      const i = links.findIndex(x => x.id === (NOW && NOW.id));
-      const j = a === 'pnext' ? i + 1 : i - 1;
-      if (links[j]) playNow(links[j]);
+      nextTrack(a === 'pnext' ? 1 : -1);
       refreshPlayerUI(); return;
     }
     if (a === 'flightsong'){
@@ -3834,12 +4114,13 @@ document.addEventListener('click', e => {
     if (a === 'pseek'){
       const box = actEl.getBoundingClientRect();
       const f = Math.max(0, Math.min(1, (e.clientX - box.left) / box.width));
+      if (NOW && NOW.kind === 'audio'){ audioSeek(f); return; }
       if (PLAY.dur){ PLAY.t = f * PLAY.dur; playerCmd('seekTo', [PLAY.t, true]); paintPlayer(); }
       return;
     }
     if (a === 'listenplay'){
       const x = listenLinks().find(y => y.id === actEl.dataset.id);
-      if (x){ playNow(x); openSheet('listen'); }
+      if (x){ AUDIO_FAILED.delete(x.id); startItem(x); openSheet('listen'); }
       return;
     }
     if (a === 'listenstop'){
@@ -3848,6 +4129,11 @@ document.addEventListener('click', e => {
     }
     if (a === 'listenrm'){
       const id = actEl.dataset.id;
+      const gone = (S.listenLinks || []).find(x => x.id === id);
+      if (gone && gone.kind === 'audio' && gone.src === 'file'){
+        idbDel(id);
+        if (NOW && NOW.id === id){ try{ AUDIO.pause(); }catch(e){} AUDIO_ITEM = null; NOW = null; S.listenNow = null; }
+      }
       S.listenLinks = (S.listenLinks || []).filter(x => x.id !== id);
       save(); openSheet('listen');
       return;
@@ -4121,6 +4407,7 @@ function mapFail(msg){
     /* a flight that was running when the page closed opens on the flight, not
        on the board: the timer is the screen that matters then */
     if (S.active) VIEW = 'globe';
+    hydrateAudio();
     faceHome();
     resize();
     render();
