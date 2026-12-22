@@ -711,8 +711,8 @@ function buildGlobe(){
       void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position,1.0);
         vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `uniform vec3 c; varying vec3 vN; varying vec3 vV;
-      void main(){ float f = pow(clamp(1.0 - abs(dot(vN, vV)), 0.0, 1.0), 2.4);
-        gl_FragColor = vec4(c, f * 0.85); }`
+      void main(){ float f = pow(clamp(1.0 - abs(dot(vN, vV)), 0.0, 1.0), 3.2);
+        gl_FragColor = vec4(c, f * 0.30); }`
   }));
   world.add(glow);
 
@@ -1279,13 +1279,13 @@ function resize(){
   const HALO = 1.22;
   const bandTop = headH, bandBot = h - panelH, bandH = Math.max(120, bandBot - bandTop);
   /* a tall narrow screen has the air to fill: let the globe take more of the band there */
-  const D = Math.min(cw * 0.92, bandH * (h > w ? 0.96 : 0.90)) / HALO;
+  const D = Math.min(cw * 0.97, bandH * (h > w ? 1.0 : 0.94)) / HALO;
   const half = camera.fov * Math.PI / 360;
   const tanA = (D / 2) / (h / 2) * Math.tan(half);
   baseZ = 1 / Math.sin(Math.atan(tanA));
   camera.position.z = baseZ;
   const rHalo = D * HALO / 2;
-  const wantY = wide ? h * 0.5 : bandTop + bandH * 0.5;
+  const wantY = wide ? h * 0.5 : bandTop + bandH * 0.58;
   const centerY = Math.min(Math.max(wantY, rHalo + 2), Math.max(rHalo + 2, h - rHalo - 2));
   const offsetPx = h / 2 - centerY;
   world.position.y = offsetPx * (2 * Math.tan(half) * baseZ) / h;
@@ -1452,8 +1452,8 @@ function renderPanel(){
       ${d ? `<button class="btn sunset block" data-act="daily">Daily challenge · ${d.en} · ${fmtDur(d.mins)}</button>`
           : `<button class="btn sunset block" data-act="list">Pick today's country</button>`}
     </div>
-    <div class="row" style="margin-top:6px">
-      <button class="btn ghost block" data-act="list" style="opacity:.72">All countries</button>
+    <div class="row" style="margin-top:2px;justify-content:center">
+      <button class="quietlink" data-act="list">All countries</button>
     </div>
   </div>`;
   hintEl.style.opacity = 0;
@@ -2898,6 +2898,13 @@ window.addEventListener('message', e => {
 });
 let endedGuard = false;
 try{ if (typeof S.vol === 'number') AUDIO.volume = Math.max(0, Math.min(1, S.vol)); }catch(e){}
+/* a long video name would wrap the whole list: four words, then an ellipsis */
+function shortName(s){
+  s = String(s || '').replace(/\s+/g, ' ').trim();
+  if (!s) return '';
+  const w = s.split(' ');
+  return w.length > 4 ? w.slice(0, 4).join(' ') + '…' : s;
+}
 const mmss = s => { s = Math.max(0, Math.round(s || 0)); const m = Math.floor(s / 60); return m + ':' + String(s % 60).padStart(2, '0'); };
 function paintPlayer(){
   const fill = document.getElementById('plFill'), cur = document.getElementById('plCur'),
@@ -2907,8 +2914,8 @@ function paintPlayer(){
     fill.style.width = pct + '%';
     const th = document.getElementById('plThumb'); if (th) th.style.left = pct + '%';
   }
-  if (cur) cur.textContent = PLAY.ready ? mmss(PLAY.t) : '--:--';
-  if (dur) dur.textContent = (PLAY.dur && PLAY.ready) ? '-' + mmss(Math.max(0, PLAY.dur - PLAY.t)) : '--:--';
+  if (cur) cur.textContent = PLAY.ready ? mmss(PLAY.t) : '0:00';
+  if (dur) dur.textContent = (PLAY.dur && PLAY.ready) ? '-' + mmss(Math.max(0, PLAY.dur - PLAY.t)) : '0:00';
   if (btn) btn.setAttribute('aria-label', PLAY.playing ? 'Pause' : 'Play');
   if (btn) btn.classList.toggle('paused', !PLAY.playing);
   syncPlayerChrome();
@@ -3211,12 +3218,12 @@ function playerHTML(){
   return `<div class="pl${compact ? ' compact' : ''}">
     <div class="pl-art">${cover}</div>
     <div class="pl-meta">
-      <div class="pl-name">${NOW.title || 'Playing'}</div>
+      <div class="pl-name">${shortName(NOW.title) || 'Playing'}</div>
       <div class="pl-artist">${NOW.artist || (NOW.kind === 'audio' ? 'Your own track' : NOW.kind === 'spotify' ? 'Spotify' : 'Rehla · study flight')}</div>
     </div>
     <div class="pl-bar" data-act="pseek" role="slider" aria-label="Seek" tabindex="0">
       <div class="pl-track"><i id="plFill" style="width:${pct}%"></i><span class="pl-thumb" id="plThumb" style="left:${pct}%"></span></div>
-      <div class="pl-times"><span id="plCur">${PLAY.ready ? mmss(PLAY.t) : '--:--'}</span><span id="plDur">${PLAY.ready && PLAY.dur ? '-' + mmss(left) : '--:--'}</span></div>
+      <div class="pl-times"><span id="plCur">${PLAY.ready ? mmss(PLAY.t) : '0:00'}</span><span id="plDur">${PLAY.ready && PLAY.dur ? '-' + mmss(left) : '0:00'}</span></div>
     </div>
     <div class="pl-ctrls">
       <button class="pl-btn" data-act="pprev" ${prev ? '' : 'disabled'} aria-label="Previous">
@@ -3243,13 +3250,13 @@ function playerHTML(){
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2.2" fill="currentColor"/></svg>
       </button>
     </div>
-    ${inQ ? `<div class="pl-next">${next ? 'Up next · ' + (next.title || next.file || 'Next track') : 'Last track in the playlist'}</div>` : ''}
+    ${inQ ? `<div class="pl-next">${next ? 'Up next · ' + (shortName(next.title || next.file) || 'Next track') : 'Last track in the playlist'}</div>` : ''}
     <div class="pl-note">${NOW.kind === 'audio' ? 'Your own track. It keeps playing when you leave this screen.' : 'The player stays on this screen while it plays. YouTube does not allow a hidden player.'}</div>
   </div>`;
 }
 function playlistsHTML(links){
   const pls = S.playlists || [];
-  const nameOf = id => { const x = links.find(y => y.id === id); return x ? (x.title || x.file || 'Track') : null; };
+  const nameOf = id => { const x = links.find(y => y.id === id); return x ? (shortName(x.title || x.file) || 'Track') : null; };
   if (PL_OPEN){
     const pl = pls.find(p => p.id === PL_OPEN);
     if (!pl){ PL_OPEN = null; return ''; }
@@ -3264,7 +3271,7 @@ function playlistsHTML(links){
         </div>`).join('') || `<div class="empty inline">Nothing in it yet. Add a track below.</div>`}</div>
       ${inside.length ? `<div class="row" style="margin-top:10px"><button class="btn primary block" data-act="plplay" data-id="${pl.id}">Play this playlist</button></div>` : ''}
       ${outside.length ? `<div class="sec">Add a track</div><div class="list">${outside.map(x => `<div class="item">
-          <div class="grow"><div class="nm">${x.title || x.file || 'Track'}</div></div>
+          <div class="grow"><div class="nm">${shortName(x.title || x.file) || 'Track'}</div></div>
           <button class="btn ghost sm" data-act="pladd" data-pl="${pl.id}" data-id="${x.id}">Add</button>
         </div>`).join('')}</div>` : ''}
       <div class="row" style="margin-top:12px"><button class="btn ghost block" data-act="plclose">Done</button></div>`;
@@ -3303,7 +3310,7 @@ function listenHTML(){
   const failed = x => AUDIO_FAILED.has(x.id);
   const card = (x, i) => `<div class="item lrow">
       <div class="lthumb${x.kind === 'playlist' ? ' list' : (x.art ? '' : (x.kind === 'audio' ? ' audio' : ''))}">${art(x)}</div>
-      <div class="grow"><div class="nm">${x.title || x.file || (x.kind === 'playlist' ? 'YouTube playlist' : x.kind === 'audio' ? 'Your track' : 'YouTube video')}</div>
+      <div class="grow"><div class="nm">${shortName(x.title || x.file) || (x.kind === 'playlist' ? 'YouTube playlist' : x.kind === 'audio' ? 'Your track' : 'YouTube video')}</div>
         <div class="meta">${failed(x) ? 'Could not play — check the file or link' : kindLabel(x)}${x.artist ? ' · ' + x.artist : ''}</div></div>
       ${x.id === playingId && !failed(x)
         ? `<span class="tag">${PLAY.playing ? 'Playing' : 'Paused'}</span>`
