@@ -1604,10 +1604,7 @@ function achievements(){
 /* ============ freeze (honest) ============ */
 let wakeLock = null;
 async function requestFreeze(){
-  try{
-    if (!document.fullscreenElement && document.documentElement.requestFullscreen)
-      await document.documentElement.requestFullscreen({navigationUI:'hide'});
-  }catch(e){}
+  /* fullscreen belongs to focus mode alone; a flight only keeps the screen awake */
   try{
     if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen');
   }catch(e){}
@@ -1615,7 +1612,6 @@ async function requestFreeze(){
 function releaseFreeze(){
   try{ wakeLock && wakeLock.release(); }catch(e){}
   wakeLock = null;
-  try{ if (document.fullscreenElement) document.exitFullscreen(); }catch(e){}
 }
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState === 'visible'){
