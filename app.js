@@ -1719,8 +1719,10 @@ function openSheet(kind){
   if (doneBtn){
     /* the player's way out is back to Listen, not out of everything */
     doneBtn.textContent = kind === 'player' ? 'Back' : 'Done';
-    doneBtn.dataset.close = kind === 'player' ? '' : '1';
-    doneBtn.dataset.act = kind === 'player' ? 'playerback' : '';
+    /* an empty data-act is not "no action": the click handler reads the attribute
+       first, so leaving it on Done swallowed the tap. Give each sheet exactly one. */
+    if (kind === 'player'){ doneBtn.dataset.act = 'playerback'; doneBtn.removeAttribute('data-close'); }
+    else { doneBtn.removeAttribute('data-act'); doneBtn.dataset.close = '1'; }
   }
   syncPlayerChrome();
   const body = kind === 'countries' ? listHTML()
@@ -4068,7 +4070,9 @@ document.addEventListener('click', e => {
   const thEl = e.target.closest('[data-theme-set]');
   if (thEl){ applyTheme(thEl.dataset.themeSet, true); return; }
   const actEl = e.target.closest('[data-act]');
-  if (actEl){
+  /* only a button that names an action is an action; one with an empty data-act
+     falls through to the close handling below */
+  if (actEl && actEl.dataset.act){
     const a = actEl.dataset.act;
     if (a === 'pick'){ const c = byId.get(actEl.dataset.id); if (c){ sel = c; $('modal').classList.remove('open'); closeSheet(); render(); } return; }
     if (a === 'start'){ if (sel) beginFlight(sel.id); return; }
