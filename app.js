@@ -3004,7 +3004,7 @@ function nowPlayingHTML(){
     </div>
     <div class="pl-bar" data-act="pseek" role="slider" aria-label="Seek" tabindex="0">
       <div class="pl-track"><i id="plFill" style="width:${pct}%"></i><span class="pl-thumb" id="plThumb" style="left:${pct}%"></span></div>
-      <div class="pl-times"><span id="plCur">${PLAY.ready ? mmss(PLAY.t) : '--:--'}</span><span id="plDur">${PLAY.dur ? mmss(PLAY.dur) : '--:--'}</span></div>
+      <div class="pl-times"><span id="plCur">${PLAY.ready ? mmss(PLAY.t) : '0:00'}</span><span id="plDur">${PLAY.dur ? '-' + mmss(Math.max(0, PLAY.dur - PLAY.t)) : '0:00'}</span></div>
     </div>
     <div class="pl-ctrls">
       <button class="pl-btn" data-act="pprev" ${prev ? '' : 'disabled'} aria-label="Previous">

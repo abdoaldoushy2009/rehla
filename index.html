@@ -57,7 +57,7 @@
     --label-2:rgba(240,243,250,.74);
     --label-3:rgba(240,243,250,.48);
     --sep:rgba(255,255,255,.12);
-    --accent:#0a84ff; --accent-lt:#3fa2ff; --accent-glow:rgba(10,132,255,.42);
+    --accent:#FA2D48; --accent-lt:#FC3C44; --accent-glow:rgba(250,45,72,.34);
     --on-accent:#fff;
     --orange:#ff9f0a;
     --danger:#ff453a;
@@ -99,7 +99,7 @@
     --label-2:rgba(240,240,248,.74);
     --label-3:rgba(240,240,248,.48);
     --sep:rgba(84,84,88,.65);
-    --accent:#0a84ff; --accent-lt:#3a9bff; --accent-glow:rgba(10,132,255,.38);
+    --accent:#FA2D48; --accent-lt:#FC3C44; --accent-glow:rgba(250,45,72,.34);
     --on-accent:#fff;
     --orange:#ff9f0a;
     --danger:#ff453a;
@@ -139,7 +139,7 @@
     --label-2:rgba(50,50,58,.70);
     --label-3:rgba(50,50,58,.44);
     --sep:rgba(60,60,67,.24);
-    --accent:#007aff; --accent-lt:#3d9bff; --accent-glow:rgba(0,122,255,.26);
+    --accent:#FA2D48; --accent-lt:#FC3C44; --accent-glow:rgba(250,45,72,.30);
     --on-accent:#fff;
     --orange:#c93400;
     --danger:#ff3b30;
@@ -471,7 +471,7 @@
   html[data-theme="dark"] .chip,html[data-theme="dark"] .iconbtn{
     box-shadow:inset 0 0 0 .5px rgba(130,180,255,.22),0 6px 20px rgba(0,0,0,.5)}
   html[data-theme="dark"] .item + .item::before{background:rgba(120,170,255,.16)}
-  .btn.sunset{background:linear-gradient(180deg,var(--accent-lt) 0%,var(--accent) 100%);color:var(--on-accent);
+  .btn.sunset{background:var(--accent);color:var(--on-accent);
     box-shadow:0 10px 28px var(--accent-glow)}
   .ach>div::after{content:'';position:absolute;left:6px;top:50%;transform:translateY(-50%);
     width:4px;height:18px;border-radius:2px;background:var(--accent)}
@@ -494,16 +494,16 @@
   .timer{font-size:64px;font-weight:800;line-height:1.02;text-align:center;letter-spacing:-.03em;
     margin:6px 0 2px;color:var(--label);font-variant-numeric:tabular-nums}
   .timer.small{font-size:44px;font-weight:700;letter-spacing:-.025em}
-  .sub{font-size:14px;color:var(--label-2);text-align:center;font-weight:500}
+  .sub{font-size:13px;color:var(--label-2);text-align:center;font-weight:400;letter-spacing:-.08px}
   .sub strong{color:var(--label);font-weight:600}
   .row{display:flex;gap:8px;align-items:center}
   .row.center{justify-content:center}
   .grow{flex:1}
-  .btn{border:0;border-radius:99px;padding:15px 20px;font-family:var(--font);font-size:17px;font-weight:600;
+  .btn{border:0;border-radius:8px;padding:12px 24px;font-family:var(--font);font-size:17px;font-weight:600;
     letter-spacing:-.01em;cursor:pointer;transition:opacity .15s,transform .1s,background-color .2s;
     display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px}
-  .btn:active{opacity:.72;transform:scale(.99)}
-  .btn.primary{background:linear-gradient(180deg,var(--accent-lt) 0%,var(--accent) 100%);color:var(--on-accent);
+  .btn:active{opacity:.9;transform:scale(.97)}
+  .btn.primary{background:var(--accent);color:var(--on-accent);
     box-shadow:0 1px 2px rgba(0,0,0,.16),0 6px 16px -8px rgba(0,0,0,.35)}
   .btn.ghost{background:var(--fill-2);color:var(--label)}
   .btn.amber{background:var(--accent);color:var(--on-accent)}
@@ -590,7 +590,7 @@
   .item .tag{font-size:13px;color:var(--label-3);font-weight:400}
   .item.landed .tag{color:var(--orange)}
   .item.avail .tag{color:var(--accent)}
-  .sec{font-size:13px;color:var(--label-2);margin:22px 4px 8px;font-weight:400}
+  .sec{font-size:20px;color:var(--label);margin:26px 4px 10px;font-weight:700;letter-spacing:-.15px}
 
   /* iOS segmented control */
   .seg{display:flex;gap:2px;background:var(--seg-bg);border-radius:10px;padding:2px;margin:0 0 4px}
@@ -1132,6 +1132,6 @@
 <div id="bgPlayer" aria-hidden="true"><iframe id="bgFrame" title="" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" frameborder="0"></iframe></div>
 
 
-<script type="module" src="app.js?v=145"></script>
+<script type="module" src="app.js?v=146"></script>
 </body>
 </html>
