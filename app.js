@@ -1741,7 +1741,9 @@ function openSheet(kind){
     : kind === 'country' ? countryHTML() : kind === 'friend' ? friendHTML() : kind === 'group' ? groupHTML() : navHTML();
   /* every section is a page: a large title that scrolls away, and the bar
      title that takes its place once the page is scrolled */
-  sheetContent.innerHTML = `<h1 class="ltitle">${sheetTitle.textContent}</h1>` + body;
+  /* with a video loaded, Listen starts with the track itself, right under the card */
+  const skipTitle = kind === 'listen' && NOW;
+  sheetContent.innerHTML = (skipTitle ? '' : `<h1 class="ltitle">${sheetTitle.textContent}</h1>`) + body;
   if (kind === 'account') setTimeout(wireAccount, 0);
   if (kind === 'share' && !SHARE_URL){
     buildShare().then(() => { if (sheet.dataset.kind === 'share') openSheet('share'); });
@@ -3334,6 +3336,21 @@ function plRow(x){
     <div class="grow"><div class="nm">${nm}</div><div class="meta">${kind}${x.artist ? ' \u00b7 ' + x.artist : ''}</div></div>
     <button class="btn ghost sm" data-act="listenplay" data-id="${x.id}">Play</button></div>`;
 }
+/* The card is pinned over Listen, so the screen starts with the track itself:
+   its title, what it is, how long, then the queue that follows it. */
+function nowHeadHTML(){
+  if (!NOW) return '';
+  const links = listenLinks();
+  const i = links.findIndex(x => x.id === NOW.id);
+  const inQ = QUEUE.ids.length > 0;
+  const upNext = (inQ ? QUEUE.ids.slice(QUEUE.i + 1) : links.slice(i + 1).map(x => x.id))
+    .map(id => links.find(x => x.id === id)).filter(Boolean);
+  const title = shortName(NOW.title || NOW.file) || 'Playing';
+  const sub = [NOW.kind === 'video' ? 'Video' : NOW.kind === 'audio' ? 'Your file' : NOW.kind === 'playlist' ? 'Playlist' : 'Spotify',
+               NOW.artist, PLAY.dur ? mmss(PLAY.dur) : ''].filter(Boolean).join(' \u00b7 ');
+  return `<div class="plhead"><div class="plname">${title}</div><div class="plsub">${sub}</div></div>
+    ${upNext.length ? `<div class="sec">Up next</div><div class="list">${upNext.slice(0, 6).map(plRow).join('')}</div>` : ''}`;
+}
 function playerHTML(){
   /* The card is the player and it stays pinned at the top; this is what scrolls
      under it: the track's own details, then what plays next, then the library. */
@@ -3427,9 +3444,9 @@ function listenHTML(){
         : `<button class="btn ghost sm" data-act="listenplay" data-id="${x.id}">Play</button>`}
       <button class="sharelink" data-act="listenrm" data-id="${x.id}" aria-label="Remove">✕</button></div>`;
 
-  return `<div class="lcols">
+  return `${nowHeadHTML()}
+  <div class="lcols">
     <div class="lcolA">
-    ${NOW ? miniBarHTML() : ''}
     ${links.length
       ? `<div class="sec">Your music</div><div class="list">${links.map(card).join('')}</div>`
       : `<div class="empty inline" style="margin-top:14px">Nothing added yet. Add a file or a link below and it shows up here.</div>`}
@@ -4361,7 +4378,7 @@ document.addEventListener('click', e => {
     if (a === 'pspeed'){ const o = PLAYOPTS(); const opts = [1, 1.25, 1.5, 0.75, 2];
       const i = opts.indexOf(o.speed); o.speed = opts[(i + 1) % opts.length]; save(); applySpeed(); paintBgBar(); paintPlayer(); refreshPlayerUI(); return; }
     if (a === 'pmute'){ const o = PLAYOPTS(); o.muted = !o.muted; save(); applyMute(); paintBgBar(); paintPlayer(); refreshPlayerUI(); return; }
-    if (a === 'playeropen'){ openSheet('player'); return; }
+    if (a === 'playeropen'){ if (!(sheet.classList.contains('open') && sheet.dataset.kind === 'listen')) openSheet('listen'); return; }
     if (a === 'pnext' || a === 'pprev'){
       nextTrack(a === 'pnext' ? 1 : -1);
       refreshPlayerUI(); return;
