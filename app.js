@@ -1736,7 +1736,7 @@ function openSheet(kind){
     : kind === 'account' ? accountHTML()
     : kind === 'habits' ? habitsHTML()
     : kind === 'share' ? shareHTML()
-    : kind === 'player' ? (NOW ? playerHTML() : '')
+    : kind === 'player' ? playerHTML()
     : kind === 'listen' ? listenHTML()
     : kind === 'country' ? countryHTML() : kind === 'friend' ? friendHTML() : kind === 'group' ? groupHTML() : navHTML();
   /* every section is a page: a large title that scrolls away, and the bar
@@ -3323,12 +3323,40 @@ function miniBarHTML(){
     <div class="mb-bar"><i style="width:${pct}%"></i></div>
   </div>`;
 }
+function plRow(x){
+  const nm = shortName(x.title || x.file) || (x.kind === 'playlist' ? 'YouTube playlist' : x.kind === 'audio' ? 'Your track' : 'YouTube video');
+  const kind = x.kind === 'playlist' ? 'Playlist' : x.kind === 'spotify' ? 'Spotify' : x.kind === 'audio' ? 'Your file' : 'Video';
+  const art = x.kind === 'audio' ? '<span>\u266a</span>'
+    : x.kind === 'playlist' ? '<span>List</span>'
+    : `<img src="https://i.ytimg.com/vi/${x.id}/mqdefault.jpg" alt="" loading="lazy">`;
+  return `<div class="item lrow">
+    <div class="lthumb${x.kind === 'playlist' ? ' list' : (x.kind === 'audio' ? ' audio' : '')}">${art}</div>
+    <div class="grow"><div class="nm">${nm}</div><div class="meta">${kind}${x.artist ? ' \u00b7 ' + x.artist : ''}</div></div>
+    <button class="btn ghost sm" data-act="listenplay" data-id="${x.id}">Play</button></div>`;
+}
 function playerHTML(){
-  /* The card is the player now: every control lives on its strip, so this
-     screen carries only what the strip cannot show — what plays next. */
+  /* The card is the player and it stays pinned at the top; this is what scrolls
+     under it: the track's own details, then what plays next, then the library. */
+  const links = listenLinks();
+  if (!NOW){
+    return `<div class="sec">Your library</div>` + (links.length
+      ? `<div class="list">${links.map(plRow).join('')}</div>`
+      : `<div class="empty inline">Nothing added yet. Add a file or a link in Listen and it shows up here.</div>`);
+  }
+  const i = links.findIndex(x => x.id === NOW.id);
   const inQ = QUEUE.ids.length > 0;
-  const next = inQ ? queueNext() : null;
-  return inQ ? `<div class="pl-next">${next ? 'Up next · ' + (shortName(next.title || next.file) || 'Next track') : 'Last track in the playlist'}</div>` : '';
+  const upNext = (inQ ? QUEUE.ids.slice(QUEUE.i + 1) : links.slice(i + 1).map(x => x.id))
+    .map(id => links.find(x => x.id === id)).filter(Boolean);
+  const title = shortName(NOW.title || NOW.file) || 'Playing';
+  const sub = [NOW.kind === 'video' ? 'Video' : NOW.kind === 'audio' ? 'Your file' : NOW.kind === 'playlist' ? 'Playlist' : 'Spotify',
+               NOW.artist, PLAY.dur ? mmss(PLAY.dur) : ''].filter(Boolean).join(' \u00b7 ');
+  const rest = links.filter(x => x.id !== NOW.id);
+  return `<div class="plhead"><div class="plname">${title}</div><div class="plsub">${sub}</div></div>
+    ${upNext.length
+      ? `<div class="sec">Up next</div><div class="list">${upNext.map(plRow).join('')}</div>`
+      : `<div class="sec">${inQ ? 'End of the queue' : 'Your library'}</div>` + (rest.length
+          ? `<div class="list">${rest.map(plRow).join('')}</div>`
+          : `<div class="empty inline">Nothing else added yet. Add more in Listen.</div>`)}`;
 }
 function playlistsHTML(links){
   const pls = S.playlists || [];
