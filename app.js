@@ -1282,7 +1282,11 @@ function resize(){
   const HALO = 1.22;
   const bandTop = headH, bandBot = h - panelH, bandH = Math.max(120, bandBot - bandTop);
   /* a tall narrow screen has the air to fill: let the globe take more of the band there */
-  const D = Math.min(cw * 0.97, bandH * (h > w ? 1.0 : 0.94)) / HALO;
+  /* on a wide screen the card is beside the globe, so the globe is sized to the
+     room left over, with air around it, instead of filling the window */
+  const D = wide
+    ? Math.min(cw * 0.86, (h - 96) * 0.78) / HALO
+    : Math.min(cw * 0.97, bandH * (h > w ? 1.0 : 0.94)) / HALO;
   const half = camera.fov * Math.PI / 360;
   const tanA = (D / 2) / (h / 2) * Math.tan(half);
   baseZ = 1 / Math.sin(Math.atan(tanA));
@@ -2839,8 +2843,8 @@ async function fetchTitle(id){
   }catch(e){}
 }
 const listenSrc = x => x.kind === 'playlist'
-  ? `https://www.youtube-nocookie.com/embed/videoseries?list=${x.id}&rel=0&modestbranding=1&playsinline=1&enablejsapi=1`
-  : `https://www.youtube-nocookie.com/embed/${x.id}?rel=0&modestbranding=1&playsinline=1&enablejsapi=1`;
+  ? `https://www.youtube-nocookie.com/embed/videoseries?list=${x.id}&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&controls=0`
+  : `https://www.youtube-nocookie.com/embed/${x.id}?rel=0&modestbranding=1&playsinline=1&enablejsapi=1&controls=0`;
 
 /* ---- Listen: one player that outlives the screen ----
    The player lives in the page, not in the Listen screen, so closing the screen
@@ -3654,7 +3658,7 @@ function accountHTML(){
   const joined = (u.metadata && u.metadata.creationTime)
     ? new Date(u.metadata.creationTime) : null;
   const joinedTxt = joined ? dateShort(joined.getTime()) : '—';
-  const themeLabel = ({glass:'Glass', dark:'Dark', light:'Light'})[currentTheme()] || 'Light';
+  const themeLabel = ({light:'Light', dark:'Dark', lightglass:'Light glass', glass:'Dark glass'})[currentTheme()] || 'Light';
 
   const chip = c => `<button class="hchip" data-act="hopedel" data-id="${c.id}" title="Remove">
       ${c.en}<span class="hx">×</span></button>`;
@@ -3937,7 +3941,7 @@ function profileHTML(){
   const nm = profileName();
   const hours = Math.floor(totalMs() / 3600000);
   const countries = Object.keys(S.landed).length;
-  const themeLabel = ({glass:'Glass', dark:'Dark', light:'Light'})[currentTheme()] || 'Light';
+  const themeLabel = ({light:'Light', dark:'Dark', lightglass:'Light glass', glass:'Dark glass'})[currentTheme()] || 'Light';
   const mins = Math.round(totalMs() / 60000);
   const st = streakInfo();
   const longest = (S.sessions || []).reduce((m, x) => Math.max(m, x.ms || 0), 0);
@@ -4512,7 +4516,7 @@ for (const b of document.querySelectorAll('[data-nav]')){
 }
 
 /* ============ themes ============ */
-const THEMES = [['glass','Glass'],['dark','Dark'],['light','Light']];
+const THEMES = [['light','Light'],['dark','Dark'],['lightglass','Light glass'],['glass','Dark glass']];
 function currentTheme(){ return document.documentElement.dataset.theme || 'light'; }
 function applyTheme(name, persist){
   if (!THEMES.some(t => t[0] === name)) name = 'light';
@@ -4522,7 +4526,7 @@ function applyTheme(name, persist){
     S.theme = name; save();          /* the theme belongs to the account too */
   }
   const meta = document.querySelector('meta[name=theme-color]');
-  if (meta) meta.setAttribute('content', name === 'light' ? '#f2f2f7' : '#000000');
+  if (meta) meta.setAttribute('content', name === 'light' ? '#f2f2f7' : name === 'lightglass' ? '#eef2f8' : '#000000');
   TK = readTokens(); COL = TK.COL;
   try { if (glow && glow.material && glow.material.uniforms) glow.material.uniforms.c.value.set(TK.glow); } catch(e){}
   try { if (starMat) starMat.color.set(TK.star); } catch(e){}
