@@ -901,6 +901,11 @@
     .byear{grid-column:span 4}
     .sheet .body{inset:0;width:auto;height:auto;max-width:none;border-radius:0;transform:none}
     .sheet .content{padding:0 max(24px, calc((100% - 640px) / 2)) 48px}
+    /* Listen on a laptop uses the width: add on the left, the library on the right */
+    .sheet[data-kind="listen"] .content{padding:0 max(28px, calc((100% - 1080px) / 2)) 48px}
+    .sheet[data-kind="listen"] .lcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);
+      gap:0 40px;align-items:start}
+    .sheet[data-kind="listen"] .lcolB .sec:first-child{margin-top:0}
     .sheet header.bar{max-width:640px;margin:0 auto;width:100%}
     @keyframes up{from{transform:translateY(100%)}to{transform:none}}
     /* crew sheet: two columns so names, add row and totals all fit a short laptop window */
@@ -1155,6 +1160,6 @@
 <div id="bgPlayer" aria-hidden="true"><iframe id="bgFrame" title="" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" frameborder="0"></iframe></div>
 
 
-<script type="module" src="app.js?v=149"></script>
+<script type="module" src="app.js?v=150"></script>
 </body>
 </html>

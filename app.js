@@ -3360,7 +3360,9 @@ function listenHTML(){
         : `<button class="btn ghost sm" data-act="listenplay" data-id="${x.id}">Play</button>`}
       <button class="sharelink" data-act="listenrm" data-id="${x.id}" aria-label="Remove">✕</button></div>`;
 
-  return `${NOW ? miniBarHTML() : ''}
+  return `<div class="lcols">
+    <div class="lcolA">
+    ${NOW ? miniBarHTML() : ''}
     <div class="sec">Add a song from your phone</div>
     <button class="btn ghost block" data-act="listenfile">Choose an audio file</button>
     <input id="ytFile" type="file" accept="audio/*,.mp3,.m4a,.aac,.ogg,.opus,.wav,.flac" hidden>
@@ -3369,10 +3371,14 @@ function listenHTML(){
     <div class="crewadd"><input id="ytUrl" type="url" inputmode="url" placeholder="YouTube or audio file link" autocomplete="off">
       <button class="btn primary" data-act="listenadd">Add</button></div>
     <div class="sub" style="margin:8px 4px 0">A YouTube video or playlist plays here, on this screen. A direct audio link (mp3, m4a, ogg, wav) keeps playing while you study.</div>
+    </div>
+    <div class="lcolB">
     ${links.length
       ? `<div class="sec">Your music</div><div class="list">${links.map(card).join('')}</div>`
       : `<div class="empty inline" style="margin-top:14px">Nothing added yet. Paste a link above and it shows up here.</div>`}
     ${links.length ? playlistsHTML(links) : ''}
+    </div>
+  </div>
     <div class="row" style="margin-top:14px"><button class="btn ghost block" data-act="listenoff">Turn off</button></div>`;
 }
 
