@@ -1342,6 +1342,7 @@ function render(){
   renderPanel();
   renderBoard();
   paintFocusLock();
+  syncPlayerChrome();
   if (sel) ensureFlag(sel);   // start the flag before the texture is drawn
   wireSubjFade();
   drawEarth();
@@ -1373,7 +1374,8 @@ function renderPanel(){
     panel.innerHTML = `<div class="card">
       <div class="dest">${flagHTML(c,'lg')}<div><div class="nm">${c.en}</div>
         <div class="meta">${c.sub} · ${fmtNum(c.dist)} km</div></div></div>
-      ${(c.f && c.f.length) ? `<div class="factcard" id="factcard" data-act="countryinfo" role="button" aria-label="About ${c.en}"><span class="fc-dot"></span><span class="fc-txt">${c.f[0]}</span><span class="fc-more">›</span></div>` : ''}
+      ${(S.flightSong && NOW) ? nowPlayingHTML() : ''}
+      ${(c.f && c.f.length && !(S.flightSong && NOW)) ? `<div class="factcard" id="factcard" data-act="countryinfo" role="button" aria-label="About ${c.en}"><span class="fc-dot"></span><span class="fc-txt">${c.f[0]}</span><span class="fc-more">›</span></div>` : ''}
       <div class="state" style="margin-top:10px"><span class="dot ${paused?'amber':'green'}"></span>
         ${paused ? 'Paused' : 'In flight'}${a.exam ? ' · exam mode' : ''}${S.focusMode ? ' · focus' : ''}</div>
       <div class="timer" id="timer">${fmtClock(a.target - elapsed())}</div>
@@ -1388,10 +1390,13 @@ function renderPanel(){
         <button class="btn ${paused?'primary':'ghost'} grow" data-act="${paused?'resume':'pause'}">
           ${paused ? 'Resume flight' : 'Pause'}</button>
         <button class="btn ghost" data-act="abort">End</button></div>
-        <div class="notice">The screen is kept awake where the browser allows it. If you leave the page, the clock keeps the true time and picks up where it should.</div>`}
+        ${(S.flightSong && NOW) ? '' : `<div class="notice">The screen is kept awake where the browser allows it. If you leave the page, the clock keeps the true time and picks up where it should.</div>`}`}
       <div class="examrow"><div class="grow"><div class="nm">Focus mode</div>
         <div class="meta">${S.focusMode ? 'On — the app keeps you on this flight until you stop it.' : 'Off — you can move around while the timer runs.'}</div></div>
         <button class="switch ${S.focusMode?'on':''}" data-act="focus" aria-label="Focus mode"><i></i></button></div>
+      <div class="examrow"><div class="grow"><div class="nm">Song with the timer</div>
+        <div class="meta">${S.flightSong ? (NOW ? 'On — the player sits above the timer.' : 'On — add a track in Listen and it shows here.') : 'Off — the timer alone.'}</div></div>
+        <button class="switch ${S.flightSong?'on':''}" data-act="flightsong" aria-label="Song with the timer"><i></i></button></div>
     </div>`;
     hintEl.style.opacity = 0;
     return;
@@ -1634,21 +1639,24 @@ window.addEventListener('popstate', () => { if (focusLocked()) toast('Focus mode
 
 /* ============ sheets ============ */
 const sheet = $('sheet'), sheetTitle = $('sheetTitle'), sheetContent = $('sheetContent');
+/* The player is shown wherever the person is looking: the Listen screen, or the
+   flight screen when he has asked for the song there. Anywhere else it is not
+   playing at all, because YouTube's terms do not allow a hidden player. */
+function playerShouldShow(){
+  if (!NOW) return false;
+  if (sheet.classList.contains('open')) return sheet.dataset.kind === 'listen';
+  return !!(S.flightSong && S.active && VIEW === 'globe');
+}
 function syncPlayerChrome(){
   const box = document.getElementById('bgPlayer');
   if (!box) return;
-  const on = !!(NOW && sheet.classList.contains('open') && sheet.dataset.kind === 'listen');
+  const on = playerShouldShow();
+  if (!on && PLAY.playing){ try{ playerCmd('pauseVideo'); }catch(e){} PLAY.playing = false; }
   box.classList.toggle('on', on);
   document.body.classList.toggle('playeron', on);
   box.setAttribute('aria-hidden', on ? 'false' : 'true');
 }
 function closeSheet(){
-  /* YouTube's terms forbid playing from a player the viewer cannot see, so
-     leaving Listen pauses the track instead of carrying on out of sight */
-  if (sheet.dataset.kind === 'listen' && PLAY.playing){
-    try{ playerCmd('pauseVideo'); }catch(e){}
-    PLAY.playing = false;
-  }
   sheet.classList.remove('open');
   if (GROUP_UNSUB){ try{ GROUP_UNSUB(); }catch(e){} GROUP_UNSUB = null; }
   syncPlayerChrome();
@@ -2832,6 +2840,10 @@ function playNow(x){
   setMediaSession(NOW);
   syncPlayerChrome();
 }
+function refreshPlayerUI(){
+  if (sheet.classList.contains('open') && sheet.dataset.kind === 'listen') openSheet('listen');
+  else { renderPanel(); syncPlayerChrome(); }
+}
 function stopNow(){
   const f = playerFrame();
   if (f) f.src = 'about:blank';
@@ -2853,6 +2865,39 @@ function setMediaSession(x){
   }catch(e){}
 }
 
+/* the same controls, drawn small, for the flight screen */
+function nowPlayingHTML(){
+  const links = listenLinks();
+  const i = links.findIndex(x => x.id === (NOW && NOW.id));
+  const prev = i > 0 ? links[i - 1] : null;
+  const next = i >= 0 && i < links.length - 1 ? links[i + 1] : null;
+  const pct = PLAY.dur ? Math.max(0, Math.min(100, PLAY.t / PLAY.dur * 100)) : 0;
+  return `<div class="np">
+    <div class="np-top">
+      <div class="np-art">${NOW.kind === 'playlist' ? '<span>List</span>'
+        : `<img src="https://i.ytimg.com/vi/${NOW.id}/mqdefault.jpg" alt="" loading="lazy">`}</div>
+      <div class="grow"><div class="np-title">${NOW.title || 'Playing'}</div>
+        <div class="np-sub">Rehla · study flight</div></div>
+      <button class="pl-play${PLAY.playing ? '' : ' paused'}" id="plPlay" data-act="ptoggle" aria-label="${PLAY.playing ? 'Pause' : 'Play'}">
+        ${PLAY.playing
+          ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1.4" fill="currentColor"/><rect x="14" y="4.5" width="4" height="15" rx="1.4" fill="currentColor"/></svg>'
+          : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.8v14.4L19 12z" fill="currentColor"/></svg>'}
+      </button>
+    </div>
+    <div class="pl-bar" data-act="pseek" role="slider" aria-label="Seek" tabindex="0">
+      <div class="pl-track"><i id="plFill" style="width:${pct}%"></i></div>
+      <div class="pl-times"><span id="plCur">${PLAY.ready ? mmss(PLAY.t) : '--:--'}</span><span id="plDur">${PLAY.dur ? mmss(PLAY.dur) : '--:--'}</span></div>
+    </div>
+    <div class="pl-ctrls">
+      <button class="pl-btn" data-act="pprev" ${prev ? '' : 'disabled'} aria-label="Previous">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14M20 5.5v13L9.5 12z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="pl-btn" data-act="pnext" ${next ? '' : 'disabled'} aria-label="Next">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5v14M4 5.5v13L14.5 12z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </div>`;
+}
 function playerHTML(){
   const links = listenLinks();
   const i = links.findIndex(x => x.id === NOW.id);
@@ -3772,14 +3817,19 @@ document.addEventListener('click', e => {
     if (a === 'ptoggle'){
       if (PLAY.playing){ playerCmd('pauseVideo'); PLAY.playing = false; }
       else { playerCmd('playVideo'); PLAY.playing = true; }
-      paintPlayer(); openSheet('listen'); return;
+      paintPlayer(); refreshPlayerUI(); return;
     }
     if (a === 'pnext' || a === 'pprev'){
       const links = listenLinks();
       const i = links.findIndex(x => x.id === (NOW && NOW.id));
       const j = a === 'pnext' ? i + 1 : i - 1;
       if (links[j]) playNow(links[j]);
-      openSheet('listen'); return;
+      refreshPlayerUI(); return;
+    }
+    if (a === 'flightsong'){
+      S.flightSong = !S.flightSong; save(); render();
+      if (S.flightSong && !NOW) toast('Add a track in Listen first');
+      return;
     }
     if (a === 'pseek'){
       const box = actEl.getBoundingClientRect();
