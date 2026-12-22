@@ -496,12 +496,12 @@
   #bgPlayer.on{height:calc(var(--vidh) + 52px);opacity:1;pointer-events:auto}
   .bgv{height:var(--vidh);overflow:hidden;border-radius:17px 17px 0 0;background:#000;position:relative}
   /* paused: the track's own cover, so YouTube's poster and badge never show over it */
-  #bgShot{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
-  #bgStart{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:58px;height:58px;border-radius:50%;
-    border:0;background:rgba(12,18,32,.62);color:#fff;display:none;align-items:center;justify-content:center;
+  /* paused: his own dark cover, so YouTube's grey poster and its badge are never on the card */
+  #bgPlayer.idle .bgv{background:linear-gradient(150deg,#1b2233,#0d1220 60%,#161d2b)}
+  #bgStart{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;border-radius:50%;
+    border:0;background:rgba(255,255,255,.14);color:#fff;display:none;align-items:center;justify-content:center;
     -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 8px 22px rgba(8,16,32,.35);cursor:pointer}
   #bgStart svg{width:26px;height:26px}
-  #bgPlayer.idle #bgShot{display:block}
   #bgPlayer.idle #bgStart{display:flex}
   #bgPlayer iframe{width:100%;height:100%;border:0;display:block;background:transparent}
   /* the video card carries its own controls, so the bar is the control surface */
@@ -1005,6 +1005,8 @@
     :root{--vidw:min(640px,calc(100vw - 460px),calc(44vh * 16 / 9))}
     /* the card centres over the globe, so it never sits under the side panel */
     #bgPlayer{left:calc((100% - 420px) / 2)}
+    /* on a sheet the panel is not there, so the card takes the middle of the window */
+    body.sheetopen #bgPlayer{left:50%}
 
     .sheet .content{padding:0 max(24px, calc((100% - 900px) / 2)) 48px}
     /* the country list on a laptop: two columns, so the row does not stretch */
@@ -1267,7 +1269,7 @@
 <div class="toast" id="toast"></div>
 <div id="playerPoster" hidden aria-hidden="true"></div>
 <div id="bgPlayer" aria-hidden="true">
-  <div class="bgv"><iframe id="bgFrame" title="" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" frameborder="0"></iframe><img id="bgShot" alt=""><button id="bgStart" data-act="ptoggle" aria-label="Play"></button></div>
+  <div class="bgv"><iframe id="bgFrame" title="" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" frameborder="0"></iframe><button id="bgStart" data-act="ptoggle" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.8v14.4L19 12z" fill="currentColor"/></svg></button></div>
   <div id="bgBar">
     <div class="bgseek" data-act="pseek" role="slider" aria-label="Seek" tabindex="0"><div class="tr"><i id="bgFill"></i></div></div>
     <button data-act="pshuffle" aria-label="Shuffle" title="Shuffle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3.4l9.2 10H20M4 17h3.4l9.2-10H20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.6 4.6 20.4 7l-2.8 2.4M17.6 14.6 20.4 17l-2.8 2.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -1283,6 +1285,6 @@
 </div>
 
 
-<script type="module" src="app.js?v=156"></script>
+<script type="module" src="app.js?v=157"></script>
 </body>
 </html>

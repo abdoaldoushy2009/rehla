@@ -3229,11 +3229,6 @@ function paintBgBar(){
      sit over the card. The player itself is untouched and appears on play. */
   const box2 = document.getElementById('bgPlayer');
   if (box2) box2.classList.toggle('idle', !PLAY.playing);
-  const shot = document.getElementById('bgShot');
-  if (shot && NOW && NOW.kind === 'video'){
-    const want = 'https://i.ytimg.com/vi/' + NOW.id + '/hqdefault.jpg';
-    if (shot.getAttribute('src') !== want) shot.src = want;
-  }
   const st2 = document.getElementById('bgStart');
   if (st2) st2.innerHTML = PLAY.playing
     ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1.4" fill="currentColor"/><rect x="14" y="4.5" width="4" height="15" rx="1.4" fill="currentColor"/></svg>'
@@ -3329,69 +3324,11 @@ function miniBarHTML(){
   </div>`;
 }
 function playerHTML(){
-  const links = listenLinks();
-  const i = links.findIndex(x => x.id === NOW.id);
-  const cover = NOW.art ? `<img src="${NOW.art}" alt="">`
-    : NOW.kind === 'playlist' ? '<span>Playlist</span>'
-    : NOW.kind === 'audio' ? '<span>♪</span>'
-    : NOW.kind === 'spotify' ? '<span>Spotify</span>'
-    : `<img src="https://i.ytimg.com/vi/${NOW.id}/hqdefault.jpg" alt="" loading="lazy"
-         onerror="this.style.display='none'">`;
+  /* The card is the player now: every control lives on its strip, so this
+     screen carries only what the strip cannot show — what plays next. */
   const inQ = QUEUE.ids.length > 0;
-  const prev = inQ ? (links.find(x => x.id === QUEUE.ids[QUEUE.i - 1]) || null) : (i > 0 ? links[i - 1] : null);
-  const next = inQ ? queueNext() : (i >= 0 && i < links.length - 1 ? links[i + 1] : null);
-  const pct = PLAY.dur ? Math.max(0, Math.min(100, PLAY.t / PLAY.dur * 100)) : 0;
-  const left = PLAY.dur ? Math.max(0, PLAY.dur - PLAY.t) : 0;
-  const compact = PLAY.playing && NOW.kind !== 'audio' && playerShouldShow();
-  const vol = Math.round((PLAY.vol == null ? 1 : PLAY.vol) * 100);
-  return `<div class="pl${compact ? ' compact' : ''}">
-    <div class="pl-art">${cover}</div>
-    <div class="pl-meta">
-      <div class="pl-name">${shortName(NOW.title) || 'Playing'}</div>
-      <div class="pl-artist">${NOW.artist || (NOW.kind === 'audio' ? 'Your own track' : NOW.kind === 'spotify' ? 'Spotify' : 'Rehla · study flight')}</div>
-    </div>
-    <div class="pl-bar" data-act="pseek" role="slider" aria-label="Seek" tabindex="0">
-      <div class="pl-track"><i id="plFill" style="width:${pct}%"></i><span class="pl-thumb" id="plThumb" style="left:${pct}%"></span></div>
-      <div class="pl-times"><span id="plCur">${PLAY.ready ? mmss(PLAY.t) : '0:00'}</span><span id="plDur">${PLAY.dur ? mmss(PLAY.dur) : '0:00'}</span></div>
-    </div>
-    <div class="pl-ctrls">
-      <button class="pl-btn" data-act="pprev" ${prev ? '' : 'disabled'} aria-label="Previous">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14M20 5.5v13L9.5 12z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
-      </button>
-      <button class="pl-play${PLAY.playing ? '' : ' paused'}" id="plPlay" data-act="ptoggle" aria-label="${PLAY.playing ? 'Pause' : 'Play'}">
-        ${PLAY.playing
-          ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1.4" fill="currentColor"/><rect x="14" y="4.5" width="4" height="15" rx="1.4" fill="currentColor"/></svg>'
-          : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.8v14.4L19 12z" fill="currentColor"/></svg>'}
-      </button>
-      <button class="pl-btn" data-act="pnext" ${next ? '' : 'disabled'} aria-label="Next">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5v14M4 5.5v13L14.5 12z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
-      </button>
-    </div>
-    <div class="pl-vol">
-      <svg class="pl-volic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.6v12.8L7.2 14.5H4z" fill="currentColor"/><path d="M15.4 9.2a4 4 0 0 1 0 5.6M18 6.6a7.6 7.6 0 0 1 0 10.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-      <input class="pl-volbar" id="plVol" type="range" min="0" max="100" value="${vol}" aria-label="Volume">
-    </div>
-    <div class="pl-foot">
-      <button class="pl-mini${PLAYOPTS().shuffle ? ' on' : ''}" data-act="pshuffle" aria-label="Shuffle" title="Shuffle">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3.4l9.2 10H20M4 17h3.4l9.2-10H20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.6 4.6 20.4 7l-2.8 2.4M17.6 14.6 20.4 17l-2.8 2.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
-      <button class="pl-mini${PLAYOPTS().repeat !== 'off' ? ' on' : ''}" data-act="prepeat" aria-label="Repeat" title="Repeat">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h11.2l-2.4-2.4M18 16H6.8l2.4 2.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.6 8a6 6 0 0 1 1.2 5M6.4 16a6 6 0 0 1-1.2-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
-      </button>
-      <button class="pl-mini" data-act="pspeed" aria-label="Playback speed" title="Playback speed">${PLAYOPTS().speed}×</button>
-      <button class="pl-mini${PLAYOPTS().muted ? ' on' : ''}" data-act="pmute" aria-label="Mute" title="Mute">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.6v12.8L7.2 14.5H4z" fill="currentColor"/><path d="M15.4 9.2a4 4 0 0 1 0 5.6M18 6.6a7.6 7.6 0 0 1 0 10.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-      </button>
-      <button class="pl-mini" data-act="plqueue" aria-label="Playlists and queue">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h11M4 12h11M4 17h7M18.5 9.5v7.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="17" cy="17.4" r="2.1" fill="currentColor"/></svg>
-      </button>
-      <button class="pl-mini" data-act="listenstop" aria-label="Stop">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2.2" fill="currentColor"/></svg>
-      </button>
-    </div>
-    ${inQ ? `<div class="pl-next">${next ? 'Up next · ' + (shortName(next.title || next.file) || 'Next track') : 'Last track in the playlist'}</div>` : ''}
-    <div class="pl-note">${NOW.kind === 'audio' ? 'Your own track. It keeps playing when you leave this screen.' : 'The video stays on screen while it plays, on every screen. YouTube does not allow a hidden player.'}</div>
-  </div>`;
+  const next = inQ ? queueNext() : null;
+  return inQ ? `<div class="pl-next">${next ? 'Up next · ' + (shortName(next.title || next.file) || 'Next track') : 'Last track in the playlist'}</div>` : '';
 }
 function playlistsHTML(links){
   const pls = S.playlists || [];
