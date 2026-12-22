@@ -1378,6 +1378,8 @@ function renderPanel(){
     /* While the timer runs the globe owns the top of the screen: the card is
        the clock and its two buttons, and everything else waits behind Details. */
     panel.innerHTML = `<div class="card flight">
+      <div class="dest">${flagHTML(c,'lg')}<div><div class="nm">${c.en}</div>
+        <div class="meta">${c.sub} · ${fmtNum(c.dist)} km</div></div></div>
       <div class="state" style="margin-top:2px"><span class="dot ${paused?'amber':'green'}"></span>
         ${paused ? 'Paused' : 'In flight'}${a.exam ? ' · exam mode' : ''}${S.focusMode ? ' · focus' : ''}</div>
       <div class="timer" id="timer">${fmtClock(a.target - elapsed())}</div>
@@ -1397,8 +1399,6 @@ function renderPanel(){
           <path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
       <div class="fdetails${S.flightOpen ? ' open' : ''}">
-        <div class="dest">${flagHTML(c,'lg')}<div><div class="nm">${c.en}</div>
-          <div class="meta">${c.sub} · ${fmtNum(c.dist)} km</div></div></div>
         ${(S.flightSong && NOW) ? nowPlayingHTML() : ''}
         ${(c.f && c.f.length && !(S.flightSong && NOW)) ? `<div class="factcard" id="factcard" data-act="countryinfo" role="button" aria-label="About ${c.en}"><span class="fc-dot"></span><span class="fc-txt">${c.f[0]}</span><span class="fc-more">›</span></div>` : ''}
         ${a.exam ? `<div class="notice warn">Exam mode: this flight cannot be paused, and if you leave the page for more than five minutes it is lost. The app cannot stop you switching apps or closing the tab — it only refuses to credit a flight you leave.</div>` : ''}
