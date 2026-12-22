@@ -1659,8 +1659,8 @@ function playerShouldShow(){
   if (!NOW || NOW.kind === 'audio') return false;
   /* nothing is drawn until he presses play: no empty player rectangle sitting
      on the page, and nothing playing out of a player that is not on screen */
-  if (!PLAY.playing) return false;
-  /* the card follows him: the flight screen, Listen, any sheet, the board */
+  /* the card follows him: the flight screen, Listen, any sheet, the board,
+     and it stays while paused, with his own cover instead of YouTube's overlay */
   return !document.body.classList.contains('gated');
 }
 function syncPlayerChrome(){
@@ -2946,7 +2946,7 @@ function paintPlayer(){
     const th = document.getElementById('plThumb'); if (th) th.style.left = pct + '%';
   }
   if (cur) cur.textContent = PLAY.ready ? mmss(PLAY.t) : '0:00';
-  if (dur) dur.textContent = (PLAY.dur && PLAY.ready) ? '-' + mmss(Math.max(0, PLAY.dur - PLAY.t)) : '0:00';
+  if (dur) dur.textContent = PLAY.dur ? mmss(PLAY.dur) : '0:00';
   if (btn) btn.setAttribute('aria-label', PLAY.playing ? 'Pause' : 'Play');
   if (btn) btn.classList.toggle('paused', !PLAY.playing);
   paintBgBar();
@@ -3036,7 +3036,7 @@ function nowPlayingHTML(){
     </div>
     <div class="pl-bar" data-act="pseek" role="slider" aria-label="Seek" tabindex="0">
       <div class="pl-track"><i id="plFill" style="width:${pct}%"></i><span class="pl-thumb" id="plThumb" style="left:${pct}%"></span></div>
-      <div class="pl-times"><span id="plCur">${PLAY.ready ? mmss(PLAY.t) : '0:00'}</span><span id="plDur">${PLAY.dur ? '-' + mmss(Math.max(0, PLAY.dur - PLAY.t)) : '0:00'}</span></div>
+      <div class="pl-times"><span id="plCur">${PLAY.ready ? mmss(PLAY.t) : '0:00'}</span><span id="plDur">${PLAY.dur ? mmss(PLAY.dur) : '0:00'}</span></div>
     </div>
     <div class="pl-ctrls">
       <button class="pl-btn" data-act="pprev" ${prev ? '' : 'disabled'} aria-label="Previous">
@@ -3225,6 +3225,19 @@ function paintBgBar(){
     : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.8v14.4L19 12z" fill="currentColor"/></svg>';
   const f = document.getElementById('bgFill');
   if (f) f.style.width = (PLAY.dur ? Math.max(0, Math.min(100, PLAY.t / PLAY.dur * 100)) : 0) + '%';
+  /* paused: his own cover, so YouTube's grey poster and its play badge never
+     sit over the card. The player itself is untouched and appears on play. */
+  const box2 = document.getElementById('bgPlayer');
+  if (box2) box2.classList.toggle('idle', !PLAY.playing);
+  const shot = document.getElementById('bgShot');
+  if (shot && NOW && NOW.kind === 'video'){
+    const want = 'https://i.ytimg.com/vi/' + NOW.id + '/hqdefault.jpg';
+    if (shot.getAttribute('src') !== want) shot.src = want;
+  }
+  const st2 = document.getElementById('bgStart');
+  if (st2) st2.innerHTML = PLAY.playing
+    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1.4" fill="currentColor"/><rect x="14" y="4.5" width="4" height="15" rx="1.4" fill="currentColor"/></svg>'
+    : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.8v14.4L19 12z" fill="currentColor"/></svg>';
 }
 function applySpeed(){
   const r = PLAYOPTS().speed || 1;
@@ -3339,7 +3352,7 @@ function playerHTML(){
     </div>
     <div class="pl-bar" data-act="pseek" role="slider" aria-label="Seek" tabindex="0">
       <div class="pl-track"><i id="plFill" style="width:${pct}%"></i><span class="pl-thumb" id="plThumb" style="left:${pct}%"></span></div>
-      <div class="pl-times"><span id="plCur">${PLAY.ready ? mmss(PLAY.t) : '0:00'}</span><span id="plDur">${PLAY.ready && PLAY.dur ? '-' + mmss(left) : '0:00'}</span></div>
+      <div class="pl-times"><span id="plCur">${PLAY.ready ? mmss(PLAY.t) : '0:00'}</span><span id="plDur">${PLAY.dur ? mmss(PLAY.dur) : '0:00'}</span></div>
     </div>
     <div class="pl-ctrls">
       <button class="pl-btn" data-act="pprev" ${prev ? '' : 'disabled'} aria-label="Previous">
@@ -3410,7 +3423,7 @@ function playlistsHTML(links){
         <button class="btn ghost sm" data-act="plopen" data-id="${p.id}">Tracks</button>
         <button class="sharelink" data-act="plrm" data-id="${p.id}" aria-label="Delete playlist">✕</button>
       </div>`).join('')}</div>`
-      : `<div class="sub" style="margin:8px 4px 0">Name one above, then add tracks to it. It plays straight through.</div>`}`;
+      : ''}`;
 }
 /* Creating is adding, so it lives with the rest of the add controls at the
    bottom of the screen, under the music he already has. */
