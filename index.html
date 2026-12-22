@@ -215,14 +215,25 @@
      clear play button. The site's own blue, not Apple's palette. */
   .pl{position:relative;background:var(--surface);border-radius:20px;padding:16px 14px 12px;margin:2px 0 10px;
     box-shadow:0 8px 24px rgba(0,0,0,.06);text-align:center}
-  .pl-art{width:min(74vw,262px);aspect-ratio:1;margin:2px auto 14px;border-radius:18px;overflow:hidden;
+  .pl-art{width:min(52vw,192px);aspect-ratio:1;margin:6px auto 12px;border-radius:16px;overflow:hidden;
     background:var(--fill-1);display:flex;align-items:center;justify-content:center;box-shadow:0 10px 30px rgba(0,0,0,.12)}
   .pl-art img{width:100%;height:100%;object-fit:cover;display:block}
   .pl-art span{font-size:44px;color:var(--label-3)}
   .pl.compact .pl-art{display:none}
   .pl.compact{padding-top:12px}
-  .pl-name{font-size:19px;font-weight:800;letter-spacing:-.02em;color:var(--label);line-height:1.2;
-    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .pl-meta{text-align:left;margin:0 4px 2px}
+  .pl-name{font-size:19px;font-weight:800;letter-spacing:-.02em;color:var(--label);line-height:1.2;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pl-artist{font-size:13px;color:var(--label-3);margin-top:3px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pl-vol{display:flex;align-items:center;gap:9px;margin:14px 4px 0}
+  .pl-volic{width:15px;height:15px;color:var(--label-3);flex:0 0 15px}
+  .pl-volbar{-webkit-appearance:none;appearance:none;flex:1;height:22px;background:transparent;accent-color:var(--accent)}
+  .pl-volbar::-webkit-slider-runnable-track{height:3px;border-radius:99px;background:var(--fill-2)}
+  .pl-volbar::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-4.5px;border-radius:50%;background:var(--accent);border:0}
+  .pl-volbar::-moz-range-track{height:3px;border-radius:99px;background:var(--fill-2)}
+  .pl-volbar::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:var(--accent)}
+  .pl-foot{display:flex;align-items:center;justify-content:center;gap:44px;margin:8px 0 0}
+  .pl-mini{border:0;background:transparent;color:var(--label-2);width:44px;height:34px;display:flex;align-items:center;justify-content:center;padding:0}
+  .pl-mini svg{width:20px;height:20px}
   .pl-artist{font-size:13px;color:var(--label-3);margin-top:4px}
   .pl-cover{width:52px;height:52px;border-radius:12px;overflow:hidden;background:var(--fill-1);flex:none;display:flex;align-items:center;justify-content:center}
   .pl-cover img{width:100%;height:100%;object-fit:cover;display:block}
@@ -231,13 +242,15 @@
   .pl-track{height:4px;border-radius:99px;background:var(--fill-1);overflow:hidden}
   .pl-track i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .25s linear}
   .pl-times{display:flex;justify-content:space-between;font-size:10.5px;color:var(--label-3);margin-top:5px;font-variant-numeric:tabular-nums}
-  .pl-ctrls{display:flex;align-items:center;justify-content:center;gap:38px;margin:16px 0 4px}
+  .pl-ctrls{display:flex;align-items:center;justify-content:center;gap:38px;margin:12px 0 2px}
   .pl-btn{border:0;background:transparent;color:var(--label);width:46px;height:46px;display:flex;align-items:center;justify-content:center;padding:0}
   .pl-btn svg{width:24px;height:24px}
   .pl-btn[disabled]{opacity:.24}
   .pl-play{width:60px;height:60px;border-radius:50%;border:0;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,122,255,.3);padding:0}
   .pl-play svg{width:26px;height:26px}
   .pl-note{text-align:center;font-size:10.5px;color:var(--label-3);margin-top:10px}
+  .pl-next{font-size:12px;font-weight:800;letter-spacing:.02em;color:var(--muted);margin-top:12px;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .plnum{width:22px;flex:0 0 22px;font-size:13px;font-weight:800;color:var(--muted);text-align:right;margin-right:10px;font-variant-numeric:tabular-nums}
 
   /* ---- first paint: the map is loading, so say so instead of showing nothing ---- */
   #boot{position:fixed;inset:0;z-index:95;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
@@ -1118,6 +1131,6 @@
 <div id="bgPlayer" aria-hidden="true"><iframe id="bgFrame" title="" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" frameborder="0"></iframe></div>
 
 
-<script type="module" src="app.js?v=143"></script>
+<script type="module" src="app.js?v=144"></script>
 </body>
 </html>

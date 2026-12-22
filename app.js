@@ -2784,6 +2784,7 @@ const listenLinks = () => (S.listenLinks || []).filter(x => x && x.id);
 /* The track every account starts with. It is a normal entry in the list: it can
    be removed by hand like any other, and once removed it does not come back. */
 const DEFAULT_TRACK = '5gJZyE07sNw';
+let PL_OPEN = null;
 if (!S.listenSeeded){
   S.listenSeeded = true;
   if (!(S.listenLinks || []).some(x => x && x.id === DEFAULT_TRACK))
@@ -2849,6 +2850,9 @@ function seekFrom(bar, clientX){
   }
   if (PLAY.dur){ PLAY.t = f * PLAY.dur; playerCmd('seekTo', [PLAY.t, true]); paintPlayer(); }
 }
+document.addEventListener('input', e => {
+  if (e.target && e.target.id === 'plVol'){ setVolume(Number(e.target.value) / 100); }
+});
 document.addEventListener('pointerdown', e => {
   const bar = e.target && e.target.closest ? e.target.closest('[data-act="pseek"]') : null;
   if (!bar) return;
@@ -2871,6 +2875,17 @@ window.addEventListener('message', e => {
   try{ if (typeof d === 'string') d = JSON.parse(d); }catch(err){ return; }
   if (!d || typeof d !== 'object') return;
   if (d.event === 'infoDelivery' && d.info){
+    /* the player knows what it is playing: take the name from it, not from a label */
+    try{
+      const vd = d.info.videoData;
+      if (vd && vd.title && NOW && NOW.kind !== 'audio' && NOW.title !== vd.title){
+        NOW.title = String(vd.title).slice(0, 140);
+        const row = (S.listenLinks || []).find(x => x && x.id === NOW.id);
+        if (row && !row.title){ row.title = NOW.title; save(); }
+        if (S.listenNow && S.listenNow.id === NOW.id){ S.listenNow.title = NOW.title; save(); }
+        refreshPlayerUI();
+      }
+    }catch(err){}
     if (typeof d.info.currentTime === 'number'){ PLAY.t = d.info.currentTime; PLAY.ready = true; }
     if (typeof d.info.duration === 'number' && d.info.duration > 0) PLAY.dur = d.info.duration;
     if (typeof d.info.playerState === 'number') PLAY.playing = d.info.playerState === 1;
@@ -2878,8 +2893,11 @@ window.addEventListener('message', e => {
   } else if (d.event === 'onStateChange' && typeof d.info === 'number'){
     PLAY.playing = d.info === 1;
     paintPlayer();
+    if (d.info === 0 && !endedGuard){ endedGuard = true; setTimeout(() => { endedGuard = false; nextTrack(1); }, 400); }
   }
 });
+let endedGuard = false;
+try{ if (typeof S.vol === 'number') AUDIO.volume = Math.max(0, Math.min(1, S.vol)); }catch(e){}
 const mmss = s => { s = Math.max(0, Math.round(s || 0)); const m = Math.floor(s / 60); return m + ':' + String(s % 60).padStart(2, '0'); };
 function paintPlayer(){
   const fill = document.getElementById('plFill'), cur = document.getElementById('plCur'),
@@ -2890,7 +2908,7 @@ function paintPlayer(){
     const th = document.getElementById('plThumb'); if (th) th.style.left = pct + '%';
   }
   if (cur) cur.textContent = PLAY.ready ? mmss(PLAY.t) : '--:--';
-  if (dur) dur.textContent = PLAY.dur ? mmss(PLAY.dur) : '--:--';
+  if (dur) dur.textContent = (PLAY.dur && PLAY.ready) ? '-' + mmss(Math.max(0, PLAY.dur - PLAY.t)) : '--:--';
   if (btn) btn.setAttribute('aria-label', PLAY.playing ? 'Pause' : 'Play');
   if (btn) btn.classList.toggle('paused', !PLAY.playing);
   syncPlayerChrome();
@@ -2912,10 +2930,11 @@ function playNow(x){
   if (!f || !x) return;
   try{ AUDIO.pause(); }catch(e){}
   AUDIO_ITEM = null;
-  NOW = { kind: x.kind, id: x.id, title: x.title || '' };
+  NOW = { kind: x.kind, id: x.id, title: x.title || '', art: x.art || '' };
+  if (!x.title && x.kind === 'video') fetchTitle(x.id);
   S.listenNow = NOW; save();
   PLAY.t = 0; PLAY.dur = 0; PLAY.ready = false; PLAY.playing = true;
-  f.onload = () => { askPlayer(); setTimeout(askPlayer, 900); setTimeout(askPlayer, 2400); };
+  f.onload = () => { askPlayer(); setVolume(PLAY.vol == null ? 1 : PLAY.vol); setTimeout(askPlayer, 900); setTimeout(askPlayer, 2400); };
   f.src = listenSrc(x) + '&autoplay=1';
   setMediaSession(NOW);
   syncPlayerChrome();
@@ -2947,12 +2966,20 @@ function setMediaSession(x){
   }catch(e){}
 }
 
+/* volume: the audio element has one, and YouTube's player takes one */
+function setVolume(v){
+  v = Math.max(0, Math.min(1, v));
+  PLAY.vol = v; S.vol = v; save();
+  try{ AUDIO.volume = v; }catch(e){}
+  if (NOW && NOW.kind !== 'audio') playerCmd('setVolume', [Math.round(v * 100)]);
+}
 /* the same controls, drawn small, for the flight screen */
 function nowPlayingHTML(){
   const links = listenLinks();
   const i = links.findIndex(x => x.id === (NOW && NOW.id));
-  const prev = i > 0 ? links[i - 1] : null;
-  const next = i >= 0 && i < links.length - 1 ? links[i + 1] : null;
+  const inQ = QUEUE.ids.length > 0;
+  const prev = inQ ? (links.find(x => x.id === QUEUE.ids[QUEUE.i - 1]) || null) : (i > 0 ? links[i - 1] : null);
+  const next = inQ ? queueNext() : (i >= 0 && i < links.length - 1 ? links[i + 1] : null);
   const pct = PLAY.dur ? Math.max(0, Math.min(100, PLAY.t / PLAY.dur * 100)) : 0;
   return `<div class="np">
     <div class="np-top">
@@ -3131,13 +3158,34 @@ function audioToggle(){
   return true;
 }
 function audioSeek(frac){ if (PLAY.dur){ try{ AUDIO.currentTime = frac * PLAY.dur; }catch(e){} } }
+/* A playlist is a queue: it plays straight through and stops at its end. */
+let QUEUE = { ids: [], i: 0, pl: null };
+function queueStart(pl){
+  const ids = (pl.items || []).filter(id => listenLinks().some(x => x.id === id));
+  if (!ids.length){ toast('That playlist is empty'); return; }
+  QUEUE = { ids, i: 0, pl: pl.id };
+  startItem(listenLinks().find(x => x.id === ids[0]));
+  refreshPlayerUI();
+}
 function nextTrack(step){
+  step = step || 1;
+  if (QUEUE.ids.length){
+    const j = QUEUE.i + step;
+    if (j >= 0 && j < QUEUE.ids.length){
+      QUEUE.i = j;
+      const item = listenLinks().find(x => x.id === QUEUE.ids[j]);
+      if (item){ startItem(item); refreshPlayerUI(); return true; }
+    }
+    if (j >= QUEUE.ids.length){ toast('End of the playlist'); PLAY.playing = false; paintPlayer(); return false; }
+    return false;
+  }
   const links = listenLinks();
   const i = links.findIndex(x => x.id === (NOW && NOW.id));
-  const j = i + (step || 1);
-  if (links[j]){ startItem(links[j]); return true; }
+  const j = i + step;
+  if (links[j]){ startItem(links[j]); refreshPlayerUI(); return true; }
   return false;
 }
+const queueNext = () => QUEUE.ids.length ? (listenLinks().find(x => x.id === QUEUE.ids[QUEUE.i + 1]) || null) : null;
 function startItem(x){
   if (x.kind === 'audio') playAudio(x);
   else if (x.kind === 'spotify') playSpotify(x);
@@ -3153,18 +3201,22 @@ function playerHTML(){
     : NOW.kind === 'spotify' ? '<span>Spotify</span>'
     : `<img src="https://i.ytimg.com/vi/${NOW.id}/hqdefault.jpg" alt="" loading="lazy"
          onerror="this.style.display='none'">`;
-  const prev = i > 0 ? links[i - 1] : null;
-  const next = i >= 0 && i < links.length - 1 ? links[i + 1] : null;
+  const inQ = QUEUE.ids.length > 0;
+  const prev = inQ ? (links.find(x => x.id === QUEUE.ids[QUEUE.i - 1]) || null) : (i > 0 ? links[i - 1] : null);
+  const next = inQ ? queueNext() : (i >= 0 && i < links.length - 1 ? links[i + 1] : null);
   const pct = PLAY.dur ? Math.max(0, Math.min(100, PLAY.t / PLAY.dur * 100)) : 0;
+  const left = PLAY.dur ? Math.max(0, PLAY.dur - PLAY.t) : 0;
   const compact = PLAY.playing && NOW.kind !== 'audio' && playerShouldShow();
+  const vol = Math.round((PLAY.vol == null ? 1 : PLAY.vol) * 100);
   return `<div class="pl${compact ? ' compact' : ''}">
-    <button class="pl-x" data-act="listenstop" aria-label="Stop">✕</button>
     <div class="pl-art">${cover}</div>
-    <div class="pl-name">${NOW.title || 'Playing'}</div>
-    <div class="pl-artist">${NOW.artist || (NOW.kind === 'audio' ? 'Your own track' : NOW.kind === 'spotify' ? 'Spotify' : 'Rehla · study flight')}</div>
+    <div class="pl-meta">
+      <div class="pl-name">${NOW.title || 'Playing'}</div>
+      <div class="pl-artist">${NOW.artist || (NOW.kind === 'audio' ? 'Your own track' : NOW.kind === 'spotify' ? 'Spotify' : 'Rehla · study flight')}</div>
+    </div>
     <div class="pl-bar" data-act="pseek" role="slider" aria-label="Seek" tabindex="0">
       <div class="pl-track"><i id="plFill" style="width:${pct}%"></i><span class="pl-thumb" id="plThumb" style="left:${pct}%"></span></div>
-      <div class="pl-times"><span id="plCur">${PLAY.ready ? mmss(PLAY.t) : '--:--'}</span><span id="plDur">${PLAY.dur ? mmss(PLAY.dur) : '--:--'}</span></div>
+      <div class="pl-times"><span id="plCur">${PLAY.ready ? mmss(PLAY.t) : '--:--'}</span><span id="plDur">${PLAY.ready && PLAY.dur ? '-' + mmss(left) : '--:--'}</span></div>
     </div>
     <div class="pl-ctrls">
       <button class="pl-btn" data-act="pprev" ${prev ? '' : 'disabled'} aria-label="Previous">
@@ -3179,8 +3231,55 @@ function playerHTML(){
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5v14M4 5.5v13L14.5 12z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
       </button>
     </div>
+    <div class="pl-vol">
+      <svg class="pl-volic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.6v12.8L7.2 14.5H4z" fill="currentColor"/><path d="M15.4 9.2a4 4 0 0 1 0 5.6M18 6.6a7.6 7.6 0 0 1 0 10.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      <input class="pl-volbar" id="plVol" type="range" min="0" max="100" value="${vol}" aria-label="Volume">
+    </div>
+    <div class="pl-foot">
+      <button class="pl-mini" data-act="plqueue" aria-label="Playlists and queue">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h11M4 12h11M4 17h7M18.5 9.5v7.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="17" cy="17.4" r="2.1" fill="currentColor"/></svg>
+      </button>
+      <button class="pl-mini" data-act="listenstop" aria-label="Stop">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2.2" fill="currentColor"/></svg>
+      </button>
+    </div>
+    ${inQ ? `<div class="pl-next">${next ? 'Up next · ' + (next.title || next.file || 'Next track') : 'Last track in the playlist'}</div>` : ''}
     <div class="pl-note">${NOW.kind === 'audio' ? 'Your own track. It keeps playing when you leave this screen.' : 'The player stays on this screen while it plays. YouTube does not allow a hidden player.'}</div>
   </div>`;
+}
+function playlistsHTML(links){
+  const pls = S.playlists || [];
+  const nameOf = id => { const x = links.find(y => y.id === id); return x ? (x.title || x.file || 'Track') : null; };
+  if (PL_OPEN){
+    const pl = pls.find(p => p.id === PL_OPEN);
+    if (!pl){ PL_OPEN = null; return ''; }
+    const inside = pl.items.map(id => ({ id, nm: nameOf(id) })).filter(x => x.nm);
+    const outside = links.filter(x => !pl.items.includes(x.id));
+    return `<div class="sec">${pl.name}</div>
+      <div class="sub" style="margin:0 4px 10px">${inside.length} track${inside.length === 1 ? '' : 's'} · plays straight through</div>
+      <div class="list">${inside.map((x, k) => `<div class="item">
+          <span class="plnum">${k + 1}</span>
+          <div class="grow"><div class="nm">${x.nm}</div></div>
+          <button class="sharelink" data-act="pldrop" data-pl="${pl.id}" data-id="${x.id}" aria-label="Take out">✕</button>
+        </div>`).join('') || `<div class="empty inline">Nothing in it yet. Add a track below.</div>`}</div>
+      ${inside.length ? `<div class="row" style="margin-top:10px"><button class="btn primary block" data-act="plplay" data-id="${pl.id}">Play this playlist</button></div>` : ''}
+      ${outside.length ? `<div class="sec">Add a track</div><div class="list">${outside.map(x => `<div class="item">
+          <div class="grow"><div class="nm">${x.title || x.file || 'Track'}</div></div>
+          <button class="btn ghost sm" data-act="pladd" data-pl="${pl.id}" data-id="${x.id}">Add</button>
+        </div>`).join('')}</div>` : ''}
+      <div class="row" style="margin-top:12px"><button class="btn ghost block" data-act="plclose">Done</button></div>`;
+  }
+  return `<div class="sec">Playlists</div>
+    <div class="crewadd"><input id="plName" type="text" placeholder="Name a playlist" autocomplete="off" maxlength="40">
+      <button class="btn primary" data-act="plnew">Create</button></div>
+    ${pls.length ? `<div class="list" style="margin-top:10px">${pls.map(p => `<div class="item">
+        <div class="grow"><div class="nm">${p.name}</div>
+          <div class="meta">${p.items.length} track${p.items.length === 1 ? '' : 's'}</div></div>
+        <button class="btn ghost sm" data-act="plplay" data-id="${p.id}">Play</button>
+        <button class="btn ghost sm" data-act="plopen" data-id="${p.id}">Tracks</button>
+        <button class="sharelink" data-act="plrm" data-id="${p.id}" aria-label="Delete playlist">✕</button>
+      </div>`).join('')}</div>`
+      : `<div class="sub" style="margin:8px 4px 0">Name one above, then add tracks to it. It plays straight through.</div>`}`;
 }
 function listenHTML(){
   if (!S.listen) return `<div class="sec">Off</div>
@@ -3223,6 +3322,7 @@ function listenHTML(){
     ${links.length
       ? `<div class="sec">Your music</div><div class="list">${links.map(card).join('')}</div>`
       : `<div class="empty inline" style="margin-top:14px">Nothing added yet. Paste a link above and it shows up here.</div>`}
+    ${links.length ? playlistsHTML(links) : ''}
     <div class="row" style="margin-top:14px"><button class="btn ghost block" data-act="listenoff">Turn off</button></div>`;
 }
 
@@ -4038,6 +4138,36 @@ document.addEventListener('click', e => {
       return;
     }
     if (a === 'listenfile'){ const inp = $('ytFile'); if (inp) inp.click(); return; }
+    if (a === 'plnew'){
+      const box = $('plName');
+      const nm = box ? box.value.trim() : '';
+      if (!nm){ toast('Give the playlist a name'); return; }
+      S.playlists = (S.playlists || []).concat([{ id:'p' + Date.now().toString(36), name: nm.slice(0, 40), items: [], at: Date.now() }]);
+      save(); openSheet('listen'); return;
+    }
+    if (a === 'plopen'){ PL_OPEN = actEl.dataset.id; openSheet('listen'); return; }
+    if (a === 'plclose'){ PL_OPEN = null; openSheet('listen'); return; }
+    if (a === 'plplay'){
+      const pl = (S.playlists || []).find(p => p.id === actEl.dataset.id);
+      if (pl) queueStart(pl);
+      return;
+    }
+    if (a === 'plrm'){
+      S.playlists = (S.playlists || []).filter(p => p.id !== actEl.dataset.id);
+      if (PL_OPEN === actEl.dataset.id) PL_OPEN = null;
+      if (QUEUE.pl === actEl.dataset.id) QUEUE = { ids: [], i: 0, pl: null };
+      save(); openSheet('listen'); return;
+    }
+    if (a === 'pladd'){
+      const pl = (S.playlists || []).find(p => p.id === actEl.dataset.pl);
+      if (pl && !pl.items.includes(actEl.dataset.id)){ pl.items.push(actEl.dataset.id); save(); openSheet('listen'); }
+      return;
+    }
+    if (a === 'pldrop'){
+      const pl = (S.playlists || []).find(p => p.id === actEl.dataset.pl);
+      if (pl){ pl.items = pl.items.filter(id => id !== actEl.dataset.id); save(); openSheet('listen'); }
+      return;
+    }
     if (a === 'habcolor'){ HAB_PICK = actEl.dataset.c || HAB_COLORS[0]; openSheet('habits'); return; }
     if (a === 'habadd'){
       const box = $('habName');
@@ -4116,9 +4246,10 @@ document.addEventListener('click', e => {
     }
     if (a === 'listenplay'){
       const x = listenLinks().find(y => y.id === actEl.dataset.id);
-      if (x){ AUDIO_FAILED.delete(x.id); startItem(x); openSheet('listen'); }
+      if (x){ AUDIO_FAILED.delete(x.id); QUEUE = { ids: [], i: 0, pl: null }; startItem(x); openSheet('listen'); }
       return;
     }
+    if (a === 'plqueue'){ PL_OPEN = null; openSheet('listen'); return; }
     if (a === 'listenstop'){
       stopNow(); openSheet('listen');
       return;
