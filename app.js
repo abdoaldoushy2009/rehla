@@ -1659,9 +1659,10 @@ function playerShouldShow(){
   if (!NOW || NOW.kind === 'audio') return false;
   /* nothing is drawn until he presses play: no empty player rectangle sitting
      on the page, and nothing playing out of a player that is not on screen */
-  /* the card follows him: the flight screen, Listen, any sheet, the board,
-     and it stays while paused, with his own cover instead of YouTube's overlay */
-  return !document.body.classList.contains('gated');
+  /* the card belongs to Listen and nowhere else: it does not float over the
+     globe, the timer or another sheet, and no other screen pays for its space */
+  return sheet.classList.contains('open') && sheet.dataset.kind === 'listen'
+    && !document.body.classList.contains('gated');
 }
 function syncPlayerChrome(){
   const box = document.getElementById('bgPlayer');
