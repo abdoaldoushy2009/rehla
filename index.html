@@ -222,6 +222,15 @@
   .pl.compact .pl-art{display:none}
   .pl.compact{padding-top:12px}
   .quietlink{border:0;background:transparent;color:var(--label-3);font:inherit;font-size:13px;font-weight:700;letter-spacing:-.01em;padding:10px 14px}
+  /* the flight card never grows past its share of the screen: the globe keeps the rest */
+  .panel.flightpanel{max-height:62vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  /* while a flight runs: the clock and its buttons, everything else behind Details */
+  .ftoggle{display:flex;align-items:center;gap:6px;justify-content:center;width:100%;border:0;background:transparent;
+    color:var(--label-3);font:inherit;font-size:13px;font-weight:600;letter-spacing:-.08px;padding:10px 0 2px}
+  .ftoggle svg{width:16px;height:16px;transition:transform .22s cubic-bezier(.32,.72,0,1)}
+  .fdetails{display:none}
+  .fdetails.open{display:block}
+  .fdetails .dest{margin-top:6px}
   /* the mini bar: the default state while something is playing */
   .minibar{position:relative;display:flex;align-items:center;gap:12px;padding:10px 12px 12px;margin:2px 0 6px;
     background:var(--material);border-radius:14px;overflow:hidden}
@@ -1146,6 +1155,6 @@
 <div id="bgPlayer" aria-hidden="true"><iframe id="bgFrame" title="" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" frameborder="0"></iframe></div>
 
 
-<script type="module" src="app.js?v=147"></script>
+<script type="module" src="app.js?v=148"></script>
 </body>
 </html>

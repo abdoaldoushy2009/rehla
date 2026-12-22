@@ -1271,7 +1271,10 @@ function resize(){
   const flying = !!S.active;
   /* a phone on its side lays the card beside the globe, so the globe keeps the full height */
   const short = h <= 560 && w > h;
-  const panelH = (wide || short) ? 0 : Math.min(h * 0.58, flying ? h * 0.56 : 300);
+  /* the card is measured, not estimated: the globe has to fit above it in full,
+     whatever the card actually holds while a flight is running */
+  const realPanel = (!wide && !short && panel && panel.offsetHeight) ? panel.offsetHeight : 0;
+  const panelH = (wide || short) ? 0 : Math.min(h * 0.62, Math.max(realPanel, flying ? h * 0.30 : 0) || 300);
   const headH = (wide || short) ? 0 : 54;
   const cw = w;
   /* the halo is a shell 1.22x the globe's radius: the globe is sized so that
@@ -1361,6 +1364,7 @@ function dailyGet(){
 }
 function renderPanel(){
   const a = S.active;
+  if (panel) panel.classList.toggle('flightpanel', !!a);
   if (a){
     const c = byId.get(a.id);
     if (!c){
@@ -1371,32 +1375,41 @@ function renderPanel(){
       S.active = null; save(); return renderPanel();
     }
     const paused = !a.running;
-    panel.innerHTML = `<div class="card">
-      <div class="dest">${flagHTML(c,'lg')}<div><div class="nm">${c.en}</div>
-        <div class="meta">${c.sub} · ${fmtNum(c.dist)} km</div></div></div>
-      ${(S.flightSong && NOW) ? nowPlayingHTML() : ''}
-      ${(c.f && c.f.length && !(S.flightSong && NOW)) ? `<div class="factcard" id="factcard" data-act="countryinfo" role="button" aria-label="About ${c.en}"><span class="fc-dot"></span><span class="fc-txt">${c.f[0]}</span><span class="fc-more">›</span></div>` : ''}
-      <div class="state" style="margin-top:10px"><span class="dot ${paused?'amber':'green'}"></span>
+    /* While the timer runs the globe owns the top of the screen: the card is
+       the clock and its two buttons, and everything else waits behind Details. */
+    panel.innerHTML = `<div class="card flight">
+      <div class="state" style="margin-top:2px"><span class="dot ${paused?'amber':'green'}"></span>
         ${paused ? 'Paused' : 'In flight'}${a.exam ? ' · exam mode' : ''}${S.focusMode ? ' · focus' : ''}</div>
       <div class="timer" id="timer">${fmtClock(a.target - elapsed())}</div>
       <div class="bar"><i id="prog" style="width:${Math.min(100, elapsed()/a.target*100).toFixed(1)}%"></i></div>
       <div class="sub" style="margin-bottom:2px">Landing at ${clock12(new Date(Date.now() + (a.target - elapsed())))}</div>
       <div class="sub" id="left">${paused ? 'Resume to land' : fmtDur(Math.ceil((a.target-elapsed())/60000)) + ' left'}</div>
       ${a.exam
-        ? `<div class="row" style="margin-top:14px">
-        <button class="btn ghost grow" data-act="abort">Give up this flight</button></div>
-        <div class="notice warn">Exam mode: this flight cannot be paused, and if you leave the page for more than five minutes it is lost. The app cannot stop you switching apps or closing the tab — it only refuses to credit a flight you leave.</div>`
-        : `<div class="row" style="margin-top:14px">
+        ? `<div class="row" style="margin-top:12px">
+        <button class="btn ghost grow" data-act="abort">Give up this flight</button></div>`
+        : `<div class="row" style="margin-top:12px">
         <button class="btn ${paused?'primary':'ghost'} grow" data-act="${paused?'resume':'pause'}">
           ${paused ? 'Resume flight' : 'Pause'}</button>
-        <button class="btn ghost" data-act="abort">End</button></div>
-        ${(S.flightSong && NOW) ? '' : `<div class="notice">The screen is kept awake where the browser allows it. If you leave the page, the clock keeps the true time and picks up where it should.</div>`}`}
-      <div class="examrow"><div class="grow"><div class="nm">Focus mode</div>
-        <div class="meta">${S.focusMode ? 'On — the app keeps you on this flight until you stop it.' : 'Off — you can move around while the timer runs.'}</div></div>
-        <button class="switch ${S.focusMode?'on':''}" data-act="focus" aria-label="Focus mode"><i></i></button></div>
-      <div class="examrow"><div class="grow"><div class="nm">Song with the timer</div>
-        <div class="meta">${S.flightSong ? (NOW ? 'On — the player sits above the timer.' : 'On — add a track in Listen and it shows here.') : 'Off — the timer alone.'}</div></div>
-        <button class="switch ${S.flightSong?'on':''}" data-act="flightsong" aria-label="Song with the timer"><i></i></button></div>
+        <button class="btn ghost" data-act="abort">End</button></div>`}
+      <button class="ftoggle" data-act="ftoggle" aria-expanded="${S.flightOpen ? 'true' : 'false'}">
+        <span>${S.flightOpen ? 'Hide' : 'Details'}</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(${S.flightOpen ? 180 : 0}deg)">
+          <path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="fdetails${S.flightOpen ? ' open' : ''}">
+        <div class="dest">${flagHTML(c,'lg')}<div><div class="nm">${c.en}</div>
+          <div class="meta">${c.sub} · ${fmtNum(c.dist)} km</div></div></div>
+        ${(S.flightSong && NOW) ? nowPlayingHTML() : ''}
+        ${(c.f && c.f.length && !(S.flightSong && NOW)) ? `<div class="factcard" id="factcard" data-act="countryinfo" role="button" aria-label="About ${c.en}"><span class="fc-dot"></span><span class="fc-txt">${c.f[0]}</span><span class="fc-more">›</span></div>` : ''}
+        ${a.exam ? `<div class="notice warn">Exam mode: this flight cannot be paused, and if you leave the page for more than five minutes it is lost. The app cannot stop you switching apps or closing the tab — it only refuses to credit a flight you leave.</div>` : ''}
+        ${(a.exam || (S.flightSong && NOW)) ? '' : `<div class="notice">The screen is kept awake where the browser allows it. If you leave the page, the clock keeps the true time and picks up where it should.</div>`}
+        <div class="examrow"><div class="grow"><div class="nm">Focus mode</div>
+          <div class="meta">${S.focusMode ? 'On — the app keeps you on this flight until you stop it.' : 'Off — you can move around while the timer runs.'}</div></div>
+          <button class="switch ${S.focusMode?'on':''}" data-act="focus" aria-label="Focus mode"><i></i></button></div>
+        <div class="examrow"><div class="grow"><div class="nm">Song with the timer</div>
+          <div class="meta">${S.flightSong ? (NOW ? 'On — the player sits above the timer.' : 'On — add a track in Listen and it shows here.') : 'Off — the timer alone.'}</div></div>
+          <button class="switch ${S.flightSong?'on':''}" data-act="flightsong" aria-label="Song with the timer"><i></i></button></div>
+      </div>
     </div>`;
     hintEl.style.opacity = 0;
     return;
@@ -4286,6 +4299,7 @@ document.addEventListener('click', e => {
       if (x){ AUDIO_FAILED.delete(x.id); QUEUE = { ids: [], i: 0, pl: null }; startItem(x); openSheet('listen'); }
       return;
     }
+    if (a === 'ftoggle'){ S.flightOpen = !S.flightOpen; save(); renderPanel(); resize(); return; }
     if (a === 'playeropen'){ openSheet('player'); return; }
     if (a === 'plqueue'){ PL_OPEN = null; openSheet('listen'); return; }
     if (a === 'playerback'){ openSheet('listen'); return; }
