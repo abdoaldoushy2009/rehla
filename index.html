@@ -57,7 +57,7 @@
     --label-2:rgba(240,243,250,.74);
     --label-3:rgba(240,243,250,.48);
     --sep:rgba(255,255,255,.12);
-    --accent:#FA2D48; --accent-lt:#FC3C44; --accent-glow:rgba(250,45,72,.34);
+    --accent:#0a84ff; --accent-lt:#3fa2ff; --accent-glow:rgba(10,132,255,.34);
     --on-accent:#fff;
     --orange:#ff9f0a;
     --danger:#ff453a;
@@ -99,7 +99,7 @@
     --label-2:rgba(240,240,248,.74);
     --label-3:rgba(240,240,248,.48);
     --sep:rgba(84,84,88,.65);
-    --accent:#FA2D48; --accent-lt:#FC3C44; --accent-glow:rgba(250,45,72,.34);
+    --accent:#0a84ff; --accent-lt:#3a9bff; --accent-glow:rgba(10,132,255,.32);
     --on-accent:#fff;
     --orange:#ff9f0a;
     --danger:#ff453a;
@@ -139,7 +139,7 @@
     --label-2:rgba(50,50,58,.70);
     --label-3:rgba(50,50,58,.44);
     --sep:rgba(60,60,67,.24);
-    --accent:#FA2D48; --accent-lt:#FC3C44; --accent-glow:rgba(250,45,72,.30);
+    --accent:#007aff; --accent-lt:#3d9bff; --accent-glow:rgba(0,122,255,.26);
     --on-accent:#fff;
     --orange:#c93400;
     --danger:#ff3b30;
@@ -222,6 +222,20 @@
   .pl.compact .pl-art{display:none}
   .pl.compact{padding-top:12px}
   .quietlink{border:0;background:transparent;color:var(--label-3);font:inherit;font-size:13px;font-weight:700;letter-spacing:-.01em;padding:10px 14px}
+  /* the mini bar: the default state while something is playing */
+  .minibar{position:relative;display:flex;align-items:center;gap:12px;padding:10px 12px 12px;margin:2px 0 6px;
+    background:var(--material);border-radius:14px;overflow:hidden}
+  .mb-art{width:46px;height:46px;flex:0 0 46px;border-radius:8px;overflow:hidden;background:var(--fill-2);
+    display:flex;align-items:center;justify-content:center;color:var(--label-3);font-size:16px}
+  .mb-art img{width:100%;height:100%;object-fit:cover;display:block}
+  .mb-text{flex:1;min-width:0}
+  .mb-name{font-size:15px;font-weight:600;letter-spacing:-.24px;color:var(--label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mb-artist{font-size:13px;color:var(--label-3);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mb-play{width:44px;height:44px;flex:0 0 44px;border:0;border-radius:50%;background:var(--accent);color:#fff;
+    display:flex;align-items:center;justify-content:center;padding:0}
+  .mb-play svg{width:20px;height:20px}
+  .mb-bar{position:absolute;left:12px;right:12px;bottom:5px;height:2px;border-radius:99px;background:var(--fill-2)}
+  .mb-bar i{display:block;height:100%;border-radius:99px;background:var(--accent)}
   .pl-meta{text-align:left;margin:0 4px 2px}
   .pl-name{font-size:19px;font-weight:800;letter-spacing:-.02em;color:var(--label);line-height:1.2;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .pl-artist{font-size:13px;color:var(--label-3);margin-top:3px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1120,7 +1134,7 @@
   <div class="backdrop" data-close="1"></div>
   <div class="body">
     <header class="bar"><h2 id="sheetTitle">All countries</h2>
-      <button class="done" data-close="1">Done</button></header>
+      <button class="done" id="sheetDone" data-close="1">Done</button></header>
     <div class="content" id="sheetContent"></div>
   </div>
 </div>
@@ -1132,6 +1146,6 @@
 <div id="bgPlayer" aria-hidden="true"><iframe id="bgFrame" title="" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" frameborder="0"></iframe></div>
 
 
-<script type="module" src="app.js?v=146"></script>
+<script type="module" src="app.js?v=147"></script>
 </body>
 </html>

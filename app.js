@@ -1696,7 +1696,15 @@ function openSheet(kind){
   if (kind === 'listen')    sheetTitle.textContent = 'Listen';
   if (kind === 'share')     sheetTitle.textContent = 'Share your journey';
   if (kind === 'habits')    sheetTitle.textContent = 'Habits';
+  if (kind === 'player')    sheetTitle.textContent = '';
   sheet.dataset.kind = kind;
+  const doneBtn = document.getElementById('sheetDone');
+  if (doneBtn){
+    /* the player's way out is back to Listen, not out of everything */
+    doneBtn.textContent = kind === 'player' ? 'Back' : 'Done';
+    doneBtn.dataset.close = kind === 'player' ? '' : '1';
+    doneBtn.dataset.act = kind === 'player' ? 'playerback' : '';
+  }
   syncPlayerChrome();
   const body = kind === 'countries' ? listHTML()
     : kind === 'passport' ? passportHTML()
@@ -1708,6 +1716,7 @@ function openSheet(kind){
     : kind === 'account' ? accountHTML()
     : kind === 'habits' ? habitsHTML()
     : kind === 'share' ? shareHTML()
+    : kind === 'player' ? (NOW ? playerHTML() : '')
     : kind === 'listen' ? listenHTML()
     : kind === 'country' ? countryHTML() : kind === 'friend' ? friendHTML() : kind === 'group' ? groupHTML() : navHTML();
   /* every section is a page: a large title that scrolls away, and the bar
@@ -3199,6 +3208,27 @@ function startItem(x){
   else playNow(x);
 }
 
+/* The default is the bar, not the player: artwork, name, one play button.
+   Tapping it opens the full player as its own sheet. */
+function miniBarHTML(){
+  const pct = PLAY.dur ? Math.max(0, Math.min(100, PLAY.t / PLAY.dur * 100)) : 0;
+  const cover = NOW.art ? `<img src="${NOW.art}" alt="">`
+    : NOW.kind === 'audio' ? '<span>♪</span>'
+    : NOW.kind === 'playlist' ? '<span>List</span>'
+    : NOW.kind === 'spotify' ? '<span>Spotify</span>'
+    : `<img src="https://i.ytimg.com/vi/${NOW.id}/mqdefault.jpg" alt="" loading="lazy" onerror="this.style.display='none'">`;
+  return `<div class="minibar" data-act="playeropen" role="button" tabindex="0" aria-label="Open the player">
+    <div class="mb-art">${cover}</div>
+    <div class="mb-text"><div class="mb-name">${shortName(NOW.title) || 'Playing'}</div>
+      <div class="mb-artist">${NOW.artist || (NOW.kind === 'audio' ? 'Your own track' : NOW.kind === 'spotify' ? 'Spotify' : 'Rehla · study flight')}</div></div>
+    <button class="mb-play" data-act="ptoggle" aria-label="${PLAY.playing ? 'Pause' : 'Play'}">
+      ${PLAY.playing
+        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1.4" fill="currentColor"/><rect x="14" y="4.5" width="4" height="15" rx="1.4" fill="currentColor"/></svg>'
+        : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.8v14.4L19 12z" fill="currentColor"/></svg>'}
+    </button>
+    <div class="mb-bar"><i style="width:${pct}%"></i></div>
+  </div>`;
+}
 function playerHTML(){
   const links = listenLinks();
   const i = links.findIndex(x => x.id === NOW.id);
@@ -3317,7 +3347,7 @@ function listenHTML(){
         : `<button class="btn ghost sm" data-act="listenplay" data-id="${x.id}">Play</button>`}
       <button class="sharelink" data-act="listenrm" data-id="${x.id}" aria-label="Remove">✕</button></div>`;
 
-  return `${NOW ? playerHTML() : ''}
+  return `${NOW ? miniBarHTML() : ''}
     <div class="sec">Add a song from your phone</div>
     <button class="btn ghost block" data-act="listenfile">Choose an audio file</button>
     <input id="ytFile" type="file" accept="audio/*,.mp3,.m4a,.aac,.ogg,.opus,.wav,.flac" hidden>
@@ -4256,7 +4286,9 @@ document.addEventListener('click', e => {
       if (x){ AUDIO_FAILED.delete(x.id); QUEUE = { ids: [], i: 0, pl: null }; startItem(x); openSheet('listen'); }
       return;
     }
+    if (a === 'playeropen'){ openSheet('player'); return; }
     if (a === 'plqueue'){ PL_OPEN = null; openSheet('listen'); return; }
+    if (a === 'playerback'){ openSheet('listen'); return; }
     if (a === 'listenstop'){
       stopNow(); openSheet('listen');
       return;
