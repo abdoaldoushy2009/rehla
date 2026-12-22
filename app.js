@@ -1634,9 +1634,24 @@ window.addEventListener('popstate', () => { if (focusLocked()) toast('Focus mode
 
 /* ============ sheets ============ */
 const sheet = $('sheet'), sheetTitle = $('sheetTitle'), sheetContent = $('sheetContent');
+function syncPlayerChrome(){
+  const box = document.getElementById('bgPlayer');
+  if (!box) return;
+  const on = !!(NOW && sheet.classList.contains('open') && sheet.dataset.kind === 'listen');
+  box.classList.toggle('on', on);
+  document.body.classList.toggle('playeron', on);
+  box.setAttribute('aria-hidden', on ? 'false' : 'true');
+}
 function closeSheet(){
+  /* YouTube's terms forbid playing from a player the viewer cannot see, so
+     leaving Listen pauses the track instead of carrying on out of sight */
+  if (sheet.dataset.kind === 'listen' && PLAY.playing){
+    try{ playerCmd('pauseVideo'); }catch(e){}
+    PLAY.playing = false;
+  }
   sheet.classList.remove('open');
   if (GROUP_UNSUB){ try{ GROUP_UNSUB(); }catch(e){} GROUP_UNSUB = null; }
+  syncPlayerChrome();
 }
 function openSheet(kind){
   if (focusLocked()){ toast('Focus mode — stop the flight to leave'); return; }
@@ -1656,6 +1671,7 @@ function openSheet(kind){
   if (kind === 'share')     sheetTitle.textContent = 'Share your journey';
   if (kind === 'habits')    sheetTitle.textContent = 'Habits';
   sheet.dataset.kind = kind;
+  syncPlayerChrome();
   const body = kind === 'countries' ? listHTML()
     : kind === 'passport' ? passportHTML()
     : kind === 'progress' ? progressHTML()
@@ -2732,6 +2748,30 @@ const ytId = (url) => {
   return null;
 };
 const listenLinks = () => (S.listenLinks || []).filter(x => x && x.id);
+/* The track every account starts with. It is a normal entry in the list: it can
+   be removed by hand like any other, and once removed it does not come back. */
+const DEFAULT_TRACK = '5gJZyE07sNw';
+if (!S.listenSeeded){
+  S.listenSeeded = true;
+  if (!(S.listenLinks || []).some(x => x && x.id === DEFAULT_TRACK))
+    S.listenLinks = [{ kind:'video', id:DEFAULT_TRACK, title:'', at:Date.now() }].concat(S.listenLinks || []);
+  save();
+}
+/* YouTube will say what a video is called, if asked; when it will not, the row
+   keeps its plain label rather than inventing one */
+const TITLE_TRIED = new Set();
+async function fetchTitle(id){
+  if (TITLE_TRIED.has(id)) return;
+  TITLE_TRIED.add(id);
+  try{
+    const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + id));
+    if (!r.ok) return;
+    const j = await r.json();
+    if (!j || !j.title) return;
+    const row = (S.listenLinks || []).find(x => x && x.id === id);
+    if (row && !row.title){ row.title = String(j.title).slice(0, 120); save(); if (sheet.dataset.kind === 'listen') openSheet('listen'); }
+  }catch(e){}
+}
 const listenSrc = x => x.kind === 'playlist'
   ? `https://www.youtube-nocookie.com/embed/videoseries?list=${x.id}&rel=0&modestbranding=1&playsinline=1&enablejsapi=1`
   : `https://www.youtube-nocookie.com/embed/${x.id}?rel=0&modestbranding=1&playsinline=1&enablejsapi=1`;
@@ -2779,6 +2819,7 @@ function paintPlayer(){
   if (dur) dur.textContent = PLAY.dur ? mmss(PLAY.dur) : '--:--';
   if (btn) btn.setAttribute('aria-label', PLAY.playing ? 'Pause' : 'Play');
   if (btn) btn.classList.toggle('paused', !PLAY.playing);
+  syncPlayerChrome();
 }
 function playNow(x){
   const f = playerFrame();
@@ -2789,12 +2830,14 @@ function playNow(x){
   f.onload = () => { askPlayer(); setTimeout(askPlayer, 900); setTimeout(askPlayer, 2400); };
   f.src = listenSrc(x) + '&autoplay=1';
   setMediaSession(NOW);
+  syncPlayerChrome();
 }
 function stopNow(){
   const f = playerFrame();
   if (f) f.src = 'about:blank';
   PLAY.playing = false; PLAY.t = 0; PLAY.dur = 0; PLAY.ready = false;
   NOW = null; S.listenNow = null; save();
+  syncPlayerChrome();
   if ('mediaSession' in navigator){ try{ navigator.mediaSession.metadata = null; }catch(e){} }
 }
 /* the lock screen and the headphone buttons, where the browser lets a page set them */
@@ -2846,22 +2889,27 @@ function playerHTML(){
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5v14M4 5.5v13L14.5 12z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
       </button>
     </div>
-    <div class="pl-note">Keeps playing when you leave this screen.</div>
+    <div class="pl-note">The player stays on this screen while it plays. YouTube does not allow a hidden player.</div>
   </div>`;
 }
 function listenHTML(){
   if (!S.listen) return `<div class="sec">Off</div>
      <div class="sub" style="margin:0 4px 14px">Nothing loads until you turn it on.</div>
      <button class="btn primary block" data-act="listenon">Turn on</button>
-     <div class="formula">Any YouTube link you add plays here while you fly.</div>`;
+     <div class="formula">Any YouTube link you add plays here, on this screen.</div>`;
 
   const links = listenLinks();
+  /* a row with no title yet asks YouTube once for the real name */
+  links.filter(x => !x.title && x.kind === 'video').slice(0, 3).forEach(x => fetchTitle(x.id));
   const playingId = NOW ? NOW.id : null;
-  const card = (x, i) => `<div class="item">
+  const card = (x, i) => `<div class="item lrow">
+      <div class="lthumb${x.kind === 'playlist' ? ' list' : ''}">${x.kind === 'playlist'
+        ? '<span>Playlist</span>'
+        : `<img src="https://i.ytimg.com/vi/${x.id}/mqdefault.jpg" alt="" loading="lazy">`}</div>
       <div class="grow"><div class="nm">${x.title || (x.kind === 'playlist' ? 'YouTube playlist' : 'YouTube video')}</div>
         <div class="meta">${x.kind === 'playlist' ? 'Playlist' : 'Video'}</div></div>
       ${x.id === playingId
-        ? `<span class="tag">Playing</span>`
+        ? `<span class="tag">${PLAY.playing ? 'Playing' : 'Paused'}</span>`
         : `<button class="btn ghost sm" data-act="listenplay" data-id="${x.id}">Play</button>`}
       <button class="sharelink" data-act="listenrm" data-id="${x.id}" aria-label="Remove">✕</button></div>`;
 
@@ -2869,7 +2917,7 @@ function listenHTML(){
     <div class="sec">Add a link</div>
     <div class="crewadd"><input id="ytUrl" type="url" inputmode="url" placeholder="Paste a YouTube link" autocomplete="off">
       <button class="btn primary" data-act="listenadd">Add</button></div>
-    <div class="sub" style="margin:8px 4px 0">A video or a whole playlist. Once it starts it keeps playing while you study.</div>
+    <div class="sub" style="margin:8px 4px 0">A video or a whole playlist. It plays here, on this screen, and stays in your list until you remove it.</div>
     ${links.length
       ? `<div class="sec">Your music</div><div class="list">${links.map(card).join('')}</div>`
       : `<div class="empty inline" style="margin-top:14px">Nothing added yet. Paste a link above and it shows up here.</div>`}
@@ -3663,6 +3711,7 @@ document.addEventListener('click', e => {
       const list = S.listenLinks || [];
       if (list.some(x => x.id === parsed.id)){ toast('Already added'); return; }
       S.listenLinks = list.concat([{ kind: parsed.kind, id: parsed.id, title: '', at: Date.now() }]);
+      if (parsed.kind === 'video') setTimeout(() => fetchTitle(parsed.id), 30);
       save(); openSheet('listen');
       return;
     }

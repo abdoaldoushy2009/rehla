@@ -396,8 +396,17 @@
   /* ---------- background player (Listen) ---------- */
   /* the player is a real, tiny, always-present box: hiding it or removing it
      from the page is what stops a browser playing audio in the background */
-  #bgPlayer{position:fixed;right:0;bottom:0;width:2px;height:2px;overflow:hidden;opacity:.01;pointer-events:none;z-index:1}
-  #bgPlayer iframe{width:320px;height:180px;border:0;display:block}
+  /* The YouTube player, shown on the Listen screen while a track is loaded.
+     YouTube's terms forbid playing from a player the viewer cannot see, so it is
+     never played from behind another screen. */
+  #bgPlayer{position:fixed;left:0;right:0;top:0;height:0;overflow:hidden;opacity:0;pointer-events:none;z-index:45;background:#000}
+  #bgPlayer.on{top:calc(52px + env(safe-area-inset-top));height:auto;aspect-ratio:16/9;max-height:40vh;opacity:1;pointer-events:auto}
+  #bgPlayer iframe{width:100%;height:100%;border:0;display:block}
+  body.playeron .sheet[data-kind="listen"] .content{padding-top:calc(min(40vh, 56.25vw) + 14px)}
+  .lrow{align-items:center;gap:10px}
+  .lthumb{width:64px;height:36px;border-radius:7px;overflow:hidden;background:var(--fill-1);flex:none;display:flex;align-items:center;justify-content:center}
+  .lthumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .lthumb.list{background:var(--accent);color:#fff;font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
   .nowbar{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:var(--surface);margin:10px 0 6px}
   /* ---------- bottom sheet ---------- */
   .panel{position:fixed;left:0;right:0;bottom:0;z-index:15;padding:0 8px calc(8px + env(safe-area-inset-bottom))}
@@ -1066,6 +1075,6 @@
 <div id="bgPlayer" aria-hidden="true"><iframe id="bgFrame" title="" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" frameborder="0"></iframe></div>
 
 
-<script type="module" src="app.js?v=138"></script>
+<script type="module" src="app.js?v=139"></script>
 </body>
 </html>
