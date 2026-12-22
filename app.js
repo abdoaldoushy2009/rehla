@@ -1660,8 +1660,8 @@ function playerShouldShow(){
   /* nothing is drawn until he presses play: no empty player rectangle sitting
      on the page, and nothing playing out of a player that is not on screen */
   if (!PLAY.playing) return false;
-  if (sheet.classList.contains('open')) return sheet.dataset.kind === 'listen';
-  return !!(S.flightSong && S.active && VIEW === 'globe');
+  /* the card follows him: the flight screen, Listen, any sheet, the board */
+  return !document.body.classList.contains('gated');
 }
 function syncPlayerChrome(){
   const box = document.getElementById('bgPlayer');
@@ -1693,6 +1693,7 @@ function syncPlayerChrome(){
 }
 function closeSheet(){
   sheet.classList.remove('open');
+  document.body.classList.remove('sheetopen');
   if (GROUP_UNSUB){ try{ GROUP_UNSUB(); }catch(e){} GROUP_UNSUB = null; }
   syncPlayerChrome();
 }
@@ -1770,6 +1771,7 @@ function openSheet(kind){
   sheet.classList.remove('scrolled');
   sheetContent.onscroll = () => sheet.classList.toggle('scrolled', sheetContent.scrollTop > 26);
   sheet.classList.add('open');
+  document.body.classList.add('sheetopen');
   sheetContent.scrollTop = 0;
   if (kind === 'profile') wireProfilePhoto();
   if (kind === 'journey'){
@@ -2921,11 +2923,12 @@ window.addEventListener('message', e => {
   } else if (d.event === 'onStateChange' && typeof d.info === 'number'){
     PLAY.playing = d.info === 1;
     paintPlayer();
-    if (d.info === 0 && !endedGuard){ endedGuard = true; setTimeout(() => { endedGuard = false; nextTrack(1); }, 400); }
+    if (d.info === 0 && !endedGuard){ endedGuard = true; setTimeout(() => { endedGuard = false; onTrackEnd(); }, 400); }
   }
 });
 let endedGuard = false;
 try{ if (typeof S.vol === 'number') AUDIO.volume = Math.max(0, Math.min(1, S.vol)); }catch(e){}
+try{ applySpeed(); applyMute(); paintBgBar(); }catch(e){}
 /* a long video name would wrap the whole list: four words, then an ellipsis */
 function shortName(s){
   s = String(s || '').replace(/\s+/g, ' ').trim();
@@ -2946,6 +2949,7 @@ function paintPlayer(){
   if (dur) dur.textContent = (PLAY.dur && PLAY.ready) ? '-' + mmss(Math.max(0, PLAY.dur - PLAY.t)) : '0:00';
   if (btn) btn.setAttribute('aria-label', PLAY.playing ? 'Pause' : 'Play');
   if (btn) btn.classList.toggle('paused', !PLAY.playing);
+  paintBgBar();
   syncPlayerChrome();
 }
 function playSpotify(x){
@@ -3176,7 +3180,7 @@ AUDIO.addEventListener('loadedmetadata', () => { PLAY.ready = true; PLAY.dur = A
 AUDIO.addEventListener('timeupdate', () => { PLAY.t = AUDIO.currentTime || 0; PLAY.ready = true; paintPlayer(); });
 AUDIO.addEventListener('play', () => { PLAY.playing = true; paintPlayer(); });
 AUDIO.addEventListener('pause', () => { PLAY.playing = false; paintPlayer(); });
-AUDIO.addEventListener('ended', () => { PLAY.playing = false; nextTrack(); });
+AUDIO.addEventListener('ended', () => { PLAY.playing = false; onTrackEnd(); });
 AUDIO.addEventListener('error', () => {
   if (!AUDIO_ITEM) return;
   AUDIO_FAILED.add(AUDIO_ITEM.id); PLAY.playing = false;
@@ -3191,6 +3195,69 @@ function audioToggle(){
   if (AUDIO.paused){ const p = AUDIO.play(); if (p && p.catch) p.catch(() => toast('That track did not play.')); }
   else AUDIO.pause();
   return true;
+}
+/* ---------- the bar's own controls: shuffle, repeat, speed, mute ---------- */
+const PLAYOPTS = () => {
+  if (typeof S.shuffle !== 'boolean') S.shuffle = false;
+  if (!S.repeat) S.repeat = 'off';
+  if (!S.speed) S.speed = 1;
+  if (typeof S.muted !== 'boolean') S.muted = false;
+  return S;
+};
+function paintBgBar(){
+  const b = document.getElementById('bgBar');
+  if (!b) return;
+  const q = id => b.querySelector('[data-act="' + id + '"]');
+  const o = PLAYOPTS();
+  const sh = q('pshuffle'); if (sh) sh.classList.toggle('on', !!o.shuffle);
+  const rp = q('prepeat');
+  if (rp){
+    rp.classList.toggle('on', o.repeat !== 'off');
+    rp.querySelector('svg').style.opacity = o.repeat === 'off' ? '' : '';
+    rp.setAttribute('aria-label', o.repeat === 'one' ? 'Repeat one' : o.repeat === 'all' ? 'Repeat all' : 'Repeat off');
+    rp.title = o.repeat === 'one' ? 'Repeating this track' : o.repeat === 'all' ? 'Repeating the list' : 'Repeat off';
+  }
+  const sp = q('pspeed'); if (sp) sp.textContent = (o.speed === 1 ? '1' : String(o.speed)) + '×';
+  const mu = q('pmute'); if (mu) mu.classList.toggle('on', !!o.muted || PLAY.vol === 0);
+  const pl = q('ptoggle');
+  if (pl) pl.innerHTML = PLAY.playing
+    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1.4" fill="currentColor"/><rect x="14" y="4.5" width="4" height="15" rx="1.4" fill="currentColor"/></svg>'
+    : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.8v14.4L19 12z" fill="currentColor"/></svg>';
+  const f = document.getElementById('bgFill');
+  if (f) f.style.width = (PLAY.dur ? Math.max(0, Math.min(100, PLAY.t / PLAY.dur * 100)) : 0) + '%';
+}
+function applySpeed(){
+  const r = PLAYOPTS().speed || 1;
+  try{ AUDIO.playbackRate = r; }catch(e){}
+  playerCmd('setPlaybackRate', [r]);
+}
+function applyMute(){
+  const m = !!PLAYOPTS().muted;
+  try{ AUDIO.muted = m; }catch(e){}
+  if (m) playerCmd('mute'); else playerCmd('unMute');
+  if (PLAY.vol === 0 && !m) playerCmd('unMute');
+}
+/* one place for what happens when a track runs out */
+function onTrackEnd(){
+  const o = PLAYOPTS();
+  if (o.repeat === 'one'){
+    if (NOW && NOW.kind === 'audio'){ try{ AUDIO.currentTime = 0; AUDIO.play(); }catch(e){} }
+    else { playerCmd('seekTo', [0, true]); playerCmd('playVideo'); PLAY.playing = true; }
+    paintBgBar(); return;
+  }
+  if (o.shuffle) { shuffleNext(); return; }
+  const ok = nextTrack(1);
+  if (!ok && o.repeat === 'all' && QUEUE.ids.length){
+    QUEUE.i = 0;
+    const first = listenLinks().find(x => x.id === QUEUE.ids[0]);
+    if (first){ startItem(first); refreshPlayerUI(); }
+  }
+}
+function shuffleNext(){
+  const links = listenLinks().filter(x => x.id !== (NOW && NOW.id));
+  if (!links.length) return false;
+  const pick = links[Math.floor(Math.random() * links.length)];
+  startItem(pick); refreshPlayerUI(); return true;
 }
 function audioSeek(frac){ if (PLAY.dur){ try{ AUDIO.currentTime = frac * PLAY.dur; }catch(e){} } }
 /* A playlist is a queue: it plays straight through and stops at its end. */
@@ -3292,6 +3359,16 @@ function playerHTML(){
       <input class="pl-volbar" id="plVol" type="range" min="0" max="100" value="${vol}" aria-label="Volume">
     </div>
     <div class="pl-foot">
+      <button class="pl-mini${PLAYOPTS().shuffle ? ' on' : ''}" data-act="pshuffle" aria-label="Shuffle" title="Shuffle">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3.4l9.2 10H20M4 17h3.4l9.2-10H20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.6 4.6 20.4 7l-2.8 2.4M17.6 14.6 20.4 17l-2.8 2.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="pl-mini${PLAYOPTS().repeat !== 'off' ? ' on' : ''}" data-act="prepeat" aria-label="Repeat" title="Repeat">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h11.2l-2.4-2.4M18 16H6.8l2.4 2.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.6 8a6 6 0 0 1 1.2 5M6.4 16a6 6 0 0 1-1.2-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+      </button>
+      <button class="pl-mini" data-act="pspeed" aria-label="Playback speed" title="Playback speed">${PLAYOPTS().speed}×</button>
+      <button class="pl-mini${PLAYOPTS().muted ? ' on' : ''}" data-act="pmute" aria-label="Mute" title="Mute">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.6v12.8L7.2 14.5H4z" fill="currentColor"/><path d="M15.4 9.2a4 4 0 0 1 0 5.6M18 6.6a7.6 7.6 0 0 1 0 10.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      </button>
       <button class="pl-mini" data-act="plqueue" aria-label="Playlists and queue">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h11M4 12h11M4 17h7M18.5 9.5v7.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="17" cy="17.4" r="2.1" fill="currentColor"/></svg>
       </button>
@@ -3300,7 +3377,7 @@ function playerHTML(){
       </button>
     </div>
     ${inQ ? `<div class="pl-next">${next ? 'Up next · ' + (shortName(next.title || next.file) || 'Next track') : 'Last track in the playlist'}</div>` : ''}
-    <div class="pl-note">${NOW.kind === 'audio' ? 'Your own track. It keeps playing when you leave this screen.' : 'The player stays on this screen while it plays. YouTube does not allow a hidden player.'}</div>
+    <div class="pl-note">${NOW.kind === 'audio' ? 'Your own track. It keeps playing when you leave this screen.' : 'The video stays on screen while it plays, on every screen. YouTube does not allow a hidden player.'}</div>
   </div>`;
 }
 function playlistsHTML(links){
@@ -3325,9 +3402,7 @@ function playlistsHTML(links){
         </div>`).join('')}</div>` : ''}
       <div class="row" style="margin-top:12px"><button class="btn ghost block" data-act="plclose">Done</button></div>`;
   }
-  return `<div class="sec">Playlists</div>
-    <div class="crewadd"><input id="plName" type="text" placeholder="Name a playlist" autocomplete="off" maxlength="40">
-      <button class="btn primary" data-act="plnew">Create</button></div>
+  return `${pls.length ? `<div class="sec">Playlists</div>` : ''}
     ${pls.length ? `<div class="list" style="margin-top:10px">${pls.map(p => `<div class="item">
         <div class="grow"><div class="nm">${p.name}</div>
           <div class="meta">${p.items.length} track${p.items.length === 1 ? '' : 's'}</div></div>
@@ -3336,6 +3411,14 @@ function playlistsHTML(links){
         <button class="sharelink" data-act="plrm" data-id="${p.id}" aria-label="Delete playlist">✕</button>
       </div>`).join('')}</div>`
       : `<div class="sub" style="margin:8px 4px 0">Name one above, then add tracks to it. It plays straight through.</div>`}`;
+}
+/* Creating is adding, so it lives with the rest of the add controls at the
+   bottom of the screen, under the music he already has. */
+function plNewHTML(){
+  return `<div class="sec">Create a playlist</div>
+    <div class="crewadd"><input id="plName" type="text" placeholder="Name a playlist" autocomplete="off" maxlength="40">
+      <button class="btn primary" data-act="plnew">Create</button></div>
+    <div class="sub" style="margin:8px 4px 0">Name it, then add tracks to it. It plays straight through.</div>`;
 }
 function listenHTML(){
   if (!S.listen) return `<div class="sec">Off</div>
@@ -3369,6 +3452,12 @@ function listenHTML(){
   return `<div class="lcols">
     <div class="lcolA">
     ${NOW ? miniBarHTML() : ''}
+    ${links.length
+      ? `<div class="sec">Your music</div><div class="list">${links.map(card).join('')}</div>`
+      : `<div class="empty inline" style="margin-top:14px">Nothing added yet. Add a file or a link below and it shows up here.</div>`}
+    ${playlistsHTML(links)}
+    </div>
+    <div class="lcolB">
     <div class="sec">Add a song from your phone</div>
     <button class="btn ghost block" data-act="listenfile">Choose an audio file</button>
     <input id="ytFile" type="file" accept="audio/*,.mp3,.m4a,.aac,.ogg,.opus,.wav,.flac" hidden>
@@ -3377,12 +3466,7 @@ function listenHTML(){
     <div class="crewadd"><input id="ytUrl" type="url" inputmode="url" placeholder="YouTube or audio file link" autocomplete="off">
       <button class="btn primary" data-act="listenadd">Add</button></div>
     <div class="sub" style="margin:8px 4px 0">A YouTube video or playlist plays here, on this screen. A direct audio link (mp3, m4a, ogg, wav) keeps playing while you study.</div>
-    </div>
-    <div class="lcolB">
-    ${links.length
-      ? `<div class="sec">Your music</div><div class="list">${links.map(card).join('')}</div>`
-      : `<div class="empty inline" style="margin-top:14px">Nothing added yet. Paste a link above and it shows up here.</div>`}
-    ${links.length ? playlistsHTML(links) : ''}
+    ${plNewHTML()}
     </div>
   </div>
     <div class="row" style="margin-top:14px"><button class="btn ghost block" data-act="listenoff">Turn off</button></div>`;
@@ -4292,6 +4376,14 @@ document.addEventListener('click', e => {
       else { playerCmd('playVideo'); PLAY.playing = true; }
       paintPlayer(); refreshPlayerUI(); return;
     }
+    if (a === 'pshuffle'){ const o = PLAYOPTS(); o.shuffle = !o.shuffle; save(); paintBgBar(); paintPlayer(); refreshPlayerUI(); return; }
+    if (a === 'prepeat'){ const o = PLAYOPTS(); o.repeat = o.repeat === 'off' ? 'all' : o.repeat === 'all' ? 'one' : 'off'; save();
+      toast(o.repeat === 'off' ? 'Repeat off' : o.repeat === 'all' ? 'Repeat the list' : 'Repeat this track');
+      paintBgBar(); paintPlayer(); refreshPlayerUI(); return; }
+    if (a === 'pspeed'){ const o = PLAYOPTS(); const opts = [1, 1.25, 1.5, 0.75, 2];
+      const i = opts.indexOf(o.speed); o.speed = opts[(i + 1) % opts.length]; save(); applySpeed(); paintBgBar(); paintPlayer(); refreshPlayerUI(); return; }
+    if (a === 'pmute'){ const o = PLAYOPTS(); o.muted = !o.muted; save(); applyMute(); paintBgBar(); paintPlayer(); refreshPlayerUI(); return; }
+    if (a === 'playeropen'){ openSheet('player'); return; }
     if (a === 'pnext' || a === 'pprev'){
       nextTrack(a === 'pnext' ? 1 : -1);
       refreshPlayerUI(); return;
