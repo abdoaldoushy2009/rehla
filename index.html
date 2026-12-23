@@ -1485,6 +1485,50 @@
   .bk-btn:active{opacity:.6}
   .bk-pg{font-size:11px;font-weight:700;letter-spacing:.24em;color:var(--label-3)}
 
+  /* ---------- hour badges: drawn marks, not pictures ---------- */
+  .bg-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:13px 6px}
+  .bg-cell{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;
+    padding:0;font:inherit;color:inherit;text-align:center;cursor:default;width:100%}
+  button.bg-cell{cursor:pointer}
+  button.bg-cell:active{transform:scale(.97)}
+  .bg-med{width:48px;height:48px;display:block}
+  .bg-med svg{width:100%;height:100%;display:block}
+  .bg-t{font-size:7.5px;font-weight:800;letter-spacing:.10em;text-transform:uppercase;line-height:1.2;
+    color:rgba(90,70,30,.62);margin-top:1px}
+  html[data-theme="dark"] .bg-t,html[data-theme="glass"] .bg-t{color:rgba(255,255,255,.52)}
+  .bg-cell:not(.on) .bg-t{color:rgba(90,70,30,.4)}
+  html[data-theme="dark"] .bg-cell:not(.on) .bg-t,html[data-theme="glass"] .bg-cell:not(.on) .bg-t{color:rgba(255,255,255,.34)}
+  .bg-nm{font-size:11px;font-weight:700;line-height:1.15;color:#2a2318;white-space:nowrap}
+  .bg-at{font-size:8.5px;font-weight:600;letter-spacing:.02em;color:rgba(90,70,30,.6);line-height:1.2}
+  .bg-cell:not(.on) .bg-nm{color:rgba(90,70,30,.5)}
+  .bg-cell:not(.on) .bg-at{color:rgba(90,70,30,.42)}
+  html[data-theme="dark"] .bg-nm,html[data-theme="glass"] .bg-nm{color:#eef1f6}
+  html[data-theme="dark"] .bg-at,html[data-theme="glass"] .bg-at{color:rgba(255,255,255,.5)}
+  html[data-theme="dark"] .bg-cell:not(.on) .bg-nm,html[data-theme="glass"] .bg-cell:not(.on) .bg-nm{color:rgba(255,255,255,.5)}
+  html[data-theme="dark"] .bg-cell:not(.on) .bg-at,html[data-theme="glass"] .bg-cell:not(.on) .bg-at{color:rgba(255,255,255,.38)}
+
+  /* the same ten on the progress sheet */
+  .vbadges{display:flex;flex-direction:column;gap:10px}
+  .vb{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:rgba(120,95,50,.06)}
+  html[data-theme="dark"] .vb,html[data-theme="glass"] .vb{background:rgba(255,255,255,.06)}
+  .vb-img{width:56px;height:56px;flex:none;display:block;border-radius:50%;overflow:hidden;background:rgba(0,0,0,.06)}
+  .vb-img img{width:100%;height:100%;object-fit:contain;display:block}
+  .vb-body{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .vb-body b{font-size:12.5px;font-weight:700;color:#2a2318;line-height:1.25}
+  .vb-body em{font-style:normal;font-size:10.5px;color:rgba(90,70,30,.66)}
+  .vb-date{font-size:9.5px;color:rgba(90,70,30,.55)}
+  .vb-links{display:flex;gap:12px;margin-top:3px}
+  .vb-links a{font-size:10.5px;font-weight:700;color:var(--accent);text-decoration:none}
+  html[data-theme="dark"] .vb-body b,html[data-theme="glass"] .vb-body b{color:#eef1f6}
+  html[data-theme="dark"] .vb-body em,html[data-theme="glass"] .vb-body em{color:rgba(255,255,255,.62)}
+  html[data-theme="dark"] .vb-date,html[data-theme="glass"] .vb-date{color:rgba(255,255,255,.45)}
+  .bstrip{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 0}
+  .bstrip-b{width:34px;height:34px;display:block;opacity:1}
+  .bstrip-b svg{width:100%;height:100%;display:block}
+  .bstrip-b:not(.on){opacity:.5}
+  .bstrip-line{margin-top:10px;font-size:12px;color:var(--label-3)}
+  .bstrip-line b{color:var(--label)}
+
 </style>
 </head>
 <body>
@@ -1610,8 +1654,8 @@
 </div>
 
 
-<script src="i18n.js?v=4"></script>
+<script src="i18n.js?v=5"></script>
 <script src="notify.js?v=1"></script>
-<script type="module" src="app.v220.js"></script>
+<script type="module" src="app.v221.js"></script>
 </body>
 </html>
