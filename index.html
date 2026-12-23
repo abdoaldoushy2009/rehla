@@ -968,9 +968,13 @@
  .wkbest b{font-size:20px;font-weight:700;letter-spacing:-.01em}
  .wkbest span{font-size:12.5px;color:var(--label-2)}
  .badges{display:grid;grid-template-columns:1fr 1fr;gap:8px}
- .badge{background:var(--surface);border-radius:var(--radius-group);padding:11px 12px;font-size:13.5px;
+ .badge{background:var(--surface);border-radius:var(--radius-group);padding:11px 12px;font-size:13.5px;display:flex;flex-direction:column;gap:9px;align-items:flex-start;
    color:var(--label-2);font-weight:500;line-height:1.3;box-shadow:inset 0 0 0 1px transparent}
  .badge.on{color:var(--label);font-weight:600;box-shadow:inset 0 0 0 1.5px var(--accent);background:var(--surface-2)}
+ .badge span{display:block;line-height:1.25;overflow-wrap:anywhere}
+ .bshare{appearance:none;-webkit-appearance:none;border:0;background:var(--fill-1);color:var(--label-2);
+   font:inherit;font-size:12px;font-weight:700;letter-spacing:.01em;padding:7px 12px;border-radius:10px;cursor:pointer}
+ .bshare:active{background:var(--fill-2)}
  .stamps{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   .stamp{background:var(--surface);border-radius:var(--radius-group);padding:12px;overflow:hidden}
   .stamp .flagbox{width:100%;height:84px;border-radius:8px}
@@ -1540,6 +1544,6 @@
 
 <script src="i18n.js?v=4"></script>
 <script src="notify.js?v=1"></script>
-<script type="module" src="app.v196.js"></script>
+<script type="module" src="app.v197.js"></script>
 </body>
 </html>
