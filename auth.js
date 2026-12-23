@@ -37,10 +37,14 @@ const readySubs = [];
    the app works exactly as it did. */
 const CAL_SCOPE = 'https://www.googleapis.com/auth/calendar.events.readonly';
 export const calendarScope = () => CAL_SCOPE;
+/* the token the sign-in already carries, so a refresh never asks Google a second
+   time: the consent happened once, at sign-in */
+let CAL_TOKEN_CACHE = null;
 
 export async function connectCalendar(){
   init();
   if (!current) throw new Error('sign-in-needed');
+  if (CAL_TOKEN_CACHE) return CAL_TOKEN_CACHE;
   const provider = new GoogleAuthProvider();
   provider.addScope(CAL_SCOPE);
   /* consent, not select_account: Google must show the calendar line itself */
@@ -49,6 +53,7 @@ export async function connectCalendar(){
   const cred = GoogleAuthProvider.credentialFromResult(r);
   const token = cred && cred.accessToken;
   if (!token) throw new Error('no-token');
+  CAL_TOKEN_CACHE = token;
   return token;
 }
 
@@ -125,39 +130,49 @@ export function init(){
   });
 }
 
-/* Sign in with Google, then read what Google is willing to hand over with the
-   scopes the sign-in already carries (profile, email). userinfo gives name,
-   photo, email and locale; nothing else is requested, so the consent screen
-   stays the ordinary one. Anything Google does not return stays empty. */
+/* Sign in with Google once, and ask for everything in that one consent: the
+   profile (name, photo, email) and read-only calendar events. There is no second
+   prompt later. userinfo gives the name and photo; the same token reads the
+   calendar, so the classes are there the moment the sign-in finishes. Anything
+   Google does not return stays empty. */
 export async function signInGoogle(){
   init();
   const provider = new GoogleAuthProvider();
-  provider.setCustomParameters({ prompt: 'select_account' });
+  provider.addScope(CAL_SCOPE);
+  /* consent, not select_account: Google must show the calendar line on the same
+     screen as the profile, or the scope is silently dropped for returning users */
+  provider.setCustomParameters({ prompt: 'consent' });
   const r = await signInWithPopup(auth, provider);
-  let extra = null;
+  let extra = null, classes = null;
   try{
     const cred = GoogleAuthProvider.credentialFromResult(r);
     const token = cred && cred.accessToken;
     if (token){
-      const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-        headers: { Authorization: 'Bearer ' + token }
-      });
-      if (res.ok){
-        const j = await res.json();
-        extra = {
-          name: j.name || '', given: j.given_name || '', family: j.family_name || '',
-          picture: j.picture || '', email: j.email || '', locale: j.locale || ''
-        };
-      }
+      try{
+        const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+          headers: { Authorization: 'Bearer ' + token }
+        });
+        if (res.ok){
+          const j = await res.json();
+          extra = {
+            name: j.name || '', given: j.given_name || '', family: j.family_name || '',
+            picture: j.picture || '', email: j.email || '', locale: j.locale || ''
+          };
+        }
+      }catch(e){ /* the profile still works without it */ }
+      /* the calendar, read straight away with the same token. If he refused the
+         calendar line, Google answers 403 and the app simply has no classes. */
+      CAL_TOKEN_CACHE = token;
+      try{ classes = await fetchClasses(token, 35, 14); }catch(e){ classes = null; }
     }
   }catch(e){ /* the profile still works without it */ }
-  try{ r.user.googleExtra = extra; }catch(e){}
+  try{ r.user.googleExtra = extra; r.user.googleClasses = classes; }catch(e){}
   return r.user;
 }
 export async function signInEmail(email, pass){ init(); const r = await signInWithEmailAndPassword(auth, email, pass); return r.user; }
 export async function signUpEmail(email, pass){ init(); const r = await createUserWithEmailAndPassword(auth, email, pass); return r.user; }
 export async function resetPassword(email){ init(); await sendPasswordResetEmail(auth, email); }
-export async function signOutNow(){ if (auth) await signOut(auth); }
+export async function signOutNow(){ CAL_TOKEN_CACHE = null; if (auth) await signOut(auth); }
 
 /* one record per account: users/<uid> = { progress: {...}, updated } */
 export async function pull(uid){
