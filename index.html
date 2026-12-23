@@ -656,6 +656,33 @@
   #bgPlayer.mini #playerPoster{border-radius:9px}
   /* on the flight screen the Pause / End row wins the bottom: the bar tucks above it */
   body.inflight #bgPlayer.mini{bottom:calc(76px + env(safe-area-inset-bottom))}
+  /* boarding pass: the shape of a real pass, carrying only the app's own numbers */
+  .passes{display:flex;flex-direction:column;gap:12px;margin:4px 0 10px}
+  .pass{position:relative;border-radius:16px;overflow:hidden;background:var(--bg-1);
+    border:1px solid var(--line-1);box-shadow:0 8px 22px rgba(8,16,32,.16);cursor:pointer;
+    -webkit-tap-highlight-color:transparent}
+  .pass .ptop{display:flex;align-items:center;justify-content:space-between;padding:11px 14px 0;
+    font-size:10px;font-weight:800;letter-spacing:.16em;color:var(--label-3);text-transform:uppercase}
+  .pass .ptop span:last-child{color:var(--accent)}
+  .pass .proute{display:flex;align-items:flex-end;gap:12px;padding:8px 14px 0}
+  .pass .proute > div{min-width:0}
+  .pass .proute b{display:block;font-size:32px;font-weight:800;letter-spacing:-.02em;line-height:1;
+    color:var(--label-1);font-variant-numeric:tabular-nums}
+  .pass .proute span{display:block;margin-top:4px;font-size:11px;font-weight:600;color:var(--label-3);
+    max-width:132px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pass .proute i{font-style:normal;font-size:16px;color:var(--label-3);padding-bottom:16px}
+  .pass .pgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:14px 14px 12px}
+  .pass .pgrid span{display:block;font-size:9px;font-weight:700;letter-spacing:.10em;text-transform:uppercase;color:var(--label-3)}
+  .pass .pgrid b{display:block;margin-top:3px;font-size:13px;font-weight:800;color:var(--label-1);
+    font-variant-numeric:tabular-nums;white-space:nowrap}
+  .pass .pstub{display:flex;align-items:center;gap:14px;padding:10px 14px 12px;
+    border-top:1px dashed var(--sep);background:color-mix(in srgb,var(--label-1) 4%,transparent)}
+  .pass .pstub span{display:block;font-size:9px;font-weight:700;letter-spacing:.10em;text-transform:uppercase;color:var(--label-3)}
+  .pass .pstub b{display:block;margin-top:2px;font-size:12.5px;font-weight:800;color:var(--label-1)}
+  .pass .pcode{flex:1 1 auto;height:28px;border-radius:2px;color:var(--label-2);opacity:.55;
+    background-image:repeating-linear-gradient(90deg,currentColor 0 2px,transparent 2px 4px,currentColor 4px 5px,transparent 5px 9px)}
+  .pass .pgo{font-size:11px!important;font-weight:800!important;letter-spacing:.02em!important;
+    text-transform:none!important;color:var(--accent)!important;white-space:nowrap}
   .flightpanel{padding-bottom:84px}
   #board{padding-bottom:92px}
   /* Crew: the streak and the daily challenge, given room to breathe */
@@ -1550,6 +1577,6 @@
 
 <script src="i18n.js?v=4"></script>
 <script src="notify.js?v=1"></script>
-<script type="module" src="app.v200.js"></script>
+<script type="module" src="app.v202.js"></script>
 </body>
 </html>
