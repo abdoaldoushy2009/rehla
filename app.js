@@ -187,46 +187,14 @@ function wireHabit(){
 function habitsHTML(){
   const { y, m, dim, today } = habMonth();
   const rows = habitRows();
+  const todayK = dayKey(new Date(y, m, today));
   const monthName = new Date(y, m, 1).toLocaleDateString('en-GB', { month: 'long' });
   const overall = habOverall();
+  const ticks = habTick();
 
-  const head = `<div class="hsum">
-      <div><b>${overall}%</b><span>${monthName}</span></div>
-      <div><b>${rows.length}</b><span>${rows.length === 1 ? 'habit' : 'habits'}</span></div>
-      <div><b>${habTick()}</b><span>ticks</span></div>
-    </div>`;
-
-  /* today, one tap each: the same check as the board, in the same place */
-  const todayList = `<div class="htoday">${rows.map(r => {
-    const k = dayKey(new Date(y, m, today));
-    const on = habOn(r, k);
-    const src = habSource(r, k);
-    return `<button class="htick${on ? ' on' : ''}" data-act="hbtick" data-h="${r.id}" data-d="${k}"
-      style="--c:${r.color}" aria-pressed="${on ? 'true' : 'false'}">
-      <i class="htk"></i><span class="htt">${r.name}</span>${src ? `<em>${src}</em>` : ''}</button>`;
-  }).join('')}</div>`;
-
-  const nums = Array.from({ length: dim }, (_, i) => i + 1);
-  const headRow = `<div class="hrow hhead"><div class="hline"><div class="hname"></div></div>
-      <div class="hdays">${nums.map(d => `<i class="hdnum${d === today ? ' today' : ''}">${(d === 1 || d % 5 === 0 || d === today) ? d : ''}</i>`).join('')}</div>
-      <div class="hpct"></div></div>`;
-
-  const body = rows.map(r => {
-    let cnt = 0;
-    const cells = nums.map(d => {
-      const k = dayKey(new Date(y, m, d));
-      const on = !!r.days[k];
-      if (on && d <= today) cnt++;
-      const cls = 'hcell' + (on ? ' on' : '') + (d === today ? ' today' : '') + (d > today ? ' fut' : '');
-      const attrs = r.auto ? '' : ` data-act="hbtick" data-h="${r.id}" data-d="${k}" role="button"`;
-      return `<i class="${cls}"${attrs} style="${on ? 'background:' + r.color : ''}"></i>`;
-    }).join('');
-    const pct = Math.round(cnt / Math.max(1, Math.min(today, dim)) * 100);
-    return `<div class="hrow"><div class="hline"><div class="hname">
-        <span class="hdot" style="background:${r.color}"></span><span class="htxt">${r.name}</span>
-        ${r.auto ? '<em>auto</em>' : `<button class="hx" data-act="habrm" data-h="${r.id}" aria-label="Remove ${r.name}">✕</button>`}
-      </div><div class="hpct">${pct}%</div></div><div class="hdays">${cells}</div></div>`;
-  }).join('');
+  /* the same cards as the board, one per habit, plus the same add card */
+  const cards = rows.map(r => habCardHTML(
+    { ...r, on: habOn(r, todayK), src: habSource(r, todayK), streak: habStreak(r) }, todayK)).join('');
 
   /* the year, one square per day, deeper the more of that day's habits were ticked */
   const total = rows.length || 1;
@@ -249,18 +217,16 @@ function habitsHTML(){
         return `<i class="hyc${v > 0 ? ' l' + v : ''}${v === -1 ? ' out' : ''}"></i>`;
       }).join('')}</div>`).join('')}</div>`;
 
-  const add = `<div class="sec">Add a habit</div>
-    <div class="crewadd"><input id="habName" type="text" maxlength="24" placeholder="Name it" autocomplete="off">
-      <button class="btn primary" data-act="habadd">Add</button></div>
-    <div class="hswatches">${HAB_COLORS.map(c => `<button class="hsw${c === HAB_PICK ? ' on' : ''}" data-act="habcolor" data-c="${c}" style="background:${c}" aria-label="Colour"></button>`).join('')}</div>`;
+  const summary = `<div class="hstats">
+    <span><b>${overall}%</b> ${monthName}</span><i>·</i>
+    <span><b>${rows.length}</b> ${rows.length === 1 ? 'habit' : 'habits'}</span><i>·</i>
+    <span><b>${ticks}</b> ticks today</span></div>`;
 
-  return `${head}${todayList}
-    <div class="sec">${monthName}</div>
-    <div class="hscroll"><div class="hgrid" style="--hd:${dim}">${headRow}${body}</div></div>
+  return `${summary}
+    <div class="hbcards">${cards}${habAddHTML()}</div>
     <div class="sec">This year</div>
     ${year}
-    <div class="formula">Deeper means more of your habits were ticked that day. Study ticks itself every day you fly.</div>
-    ${add}`;
+    <div class="formula">Deeper means more of your habits were ticked that day. Study ticks itself every day you fly.</div>`;
 }
 
 /* space, stars and the planet itself, drawn from the same country shapes the
@@ -1899,7 +1865,9 @@ function closeSheet(){
   if (GROUP_UNSUB){ try{ GROUP_UNSUB(); }catch(e){} GROUP_UNSUB = null; }
   syncPlayerChrome();
 }
+let HAB_RETURN = false;
 function openSheet(kind){
+  if (kind === 'habit') HAB_RETURN = (sheet && sheet.dataset.kind === 'habits');
   if (focusLocked()){ toast('Focus mode — stop the flight to leave'); return; }
   const prevKind = sheet.dataset.kind;
   if (kind === 'countries') sheetTitle.textContent = 'All countries';
@@ -3040,24 +3008,7 @@ function boardHTML(){
   <div class="bhead"><h1>Your board</h1></div>
   <div class="bcard bhabits">
     <div class="bsub">Today's habits</div>
-    <div class="hbcards">${habitsToday.length ? habitsToday.map(r => {
-        const cells = [];
-        for (let i = 34; i >= 0; i--){
-          const t = new Date(); t.setDate(t.getDate() - i);
-          cells.push(`<i class="hbc${habOn(r, dayKey(t)) ? ' on' : ''}"></i>`);
-        }
-        return `<div class="hbcard" style="--c:${r.color}">
-          <div class="hbtop">
-            <span class="hbicon" aria-hidden="true">${r.icon ? habIconSVG(r.icon) : '<i class="hbmark"></i>'}</span>
-            <span class="hbname">${habEsc(r.name)}${r.src ? ` <em>${r.src}</em>` : ''}</span>
-            <button class="hbmenu" data-act="habmenu" data-h="${r.id}" aria-label="Options for ${habEsc(r.name)}">&#8943;</button>
-            <button class="hbcheck${r.on ? ' on' : ''}" data-act="btick" data-h="${r.id}" data-d="${todayK}" aria-label="Check ${habEsc(r.name)} for today" aria-pressed="${r.on ? 'true' : 'false'}"></button>
-          </div>
-          <div class="hbbody"><div class="hbgrid">${cells.join('')}</div>
-            <div class="hbstat"><b>${r.streak ? r.streak + 'd' : '—'}</b><span>streak</span></div></div>
-        </div>`;
-      }).join('') : ''}<button class="hbadd" data-act="habnew" aria-label="Add a habit">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>Add habit</span></button></div>
+    <div class="hbcards">${habitsToday.map(r => habCardHTML(r, todayK)).join('')}${habAddHTML()}</div>
   </div>
   <p class="bdate">${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
   <div class="bgrid">
@@ -3096,6 +3047,30 @@ function todayMsLine(wk, k){
   const d = wk.find(x => x.k === k);
   return d && d.ms ? hhmm(d.ms) + ' today' : 'nothing today yet';
 }
+/* One habit card, the same on the board and on the Habits page: icon, name,
+   the menu, the check, five weeks of days and the streak. */
+function habCardHTML(r, todayK){
+  const cells = [];
+  for (let i = 34; i >= 0; i--){
+    const t = new Date(); t.setDate(t.getDate() - i);
+    cells.push(`<i class="hbc${habOn(r, dayKey(t)) ? ' on' : ''}"></i>`);
+  }
+  return `<div class="hbcard" style="--c:${r.color}">
+    <div class="hbtop">
+      <span class="hbicon" aria-hidden="true">${r.icon ? habIconSVG(r.icon) : '<i class="hbmark"></i>'}</span>
+      <span class="hbname">${habEsc(r.name)}${r.src ? ` <em>${r.src}</em>` : ''}</span>
+      <button class="hbmenu" data-act="habmenu" data-h="${r.id}" aria-label="Options for ${habEsc(r.name)}">&#8943;</button>
+      <button class="hbcheck${r.on ? ' on' : ''}" data-act="btick" data-h="${r.id}" data-d="${todayK}" aria-label="Check ${habEsc(r.name)} for today" aria-pressed="${r.on ? 'true' : 'false'}"></button>
+    </div>
+    <div class="hbbody"><div class="hbgrid">${cells.join('')}</div>
+      <div class="hbstat"><b>${r.streak ? r.streak + 'd' : '—'}</b><span>streak</span></div></div>
+  </div>`;
+}
+function habAddHTML(){
+  return `<button class="hbadd" data-act="habnew" aria-label="Add a habit">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>Add habit</span></button>`;
+}
+
 function renderBoard(){
   const el = $('board'), p = $('panel');
   if (!el) return;
@@ -4046,7 +4021,7 @@ function accountHTML(){
     <button data-act="setlang" data-lang="ar" class="${(window.getLang && window.getLang()==='ar')?'on':''}">العربية</button>
     <button data-act="setlang" data-lang="en" class="${(window.getLang && window.getLang()==='en')?'on':''}">English</button>
   </div>
-  <div class="sub" style="margin:6px 4px 0">Arabic is the default. The choice is remembered on this device.</div>`;
+  <div class="sub" style="margin:6px 4px 0">English is the default. Arabic is one tap away, and the choice is remembered on this device.</div>`;
   if (!u) return `<div class="sec">Save your progress</div>
     <div class="notice">Everything you have flown is stored in this browser only. Sign in and it follows you to any device.</div>
     <button class="btn primary block" data-act="google" style="margin-top:12px">Continue with Google</button>
@@ -4464,6 +4439,7 @@ function showArrival(c){
     <button class="btn ghost block" style="margin-top:10px" data-act="sharesession">Share this flight</button>
     ${next ? `<div class="formula">${next.en} · ${fmtDur(next.mins)} more · or stop here for today</div>` : ''}`;
   $('modal').classList.add('open');
+  if (window.trHTML) window.trHTML($('modalBox'));
 }
 
 /* ============ location & reset ============ */
@@ -4722,12 +4698,16 @@ document.addEventListener('click', e => {
       } else {
         S.habits = habList().concat([{ id: 'h' + Date.now().toString(36), name: nm, color: HAB_EDIT.color, icon: HAB_EDIT.icon, days: {} }]);
       }
-      save(); HAB_EDIT = null; closeSheet(); renderBoard(); return;
+      save(); HAB_EDIT = null; closeSheet(); renderBoard();
+      if (HAB_RETURN){ HAB_RETURN = false; openSheet('habits'); }
+      return;
     }
     if (a === 'habdel'){
       if (!HAB_EDIT || HAB_EDIT.id === '__study') return;
       S.habits = habList().filter(x => x.id !== HAB_EDIT.id);
-      save(); HAB_EDIT = null; closeSheet(); renderBoard(); return;
+      save(); HAB_EDIT = null; closeSheet(); renderBoard();
+      if (HAB_RETURN){ HAB_RETURN = false; openSheet('habits'); }
+      return;
     }
     if (a === 'habadd'){
       const box = $('habName');
@@ -4753,7 +4733,9 @@ document.addEventListener('click', e => {
     }
     if (a === 'btick'){
       habToggleRow(actEl.dataset.h, actEl.dataset.d);
-      renderBoard(); return;
+      renderBoard();
+      if (sheet.classList.contains('open') && sheet.dataset.kind === 'habits') openSheet('habits');
+      return;
     }
     if (a === 'wateradd' || a === 'watersub'){
       const k = dayKey();
