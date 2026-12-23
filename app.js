@@ -261,7 +261,10 @@ function drawPlanet(g, cx, cy, R, rotLon, rotLat){
   g.fillStyle = sh; g.fillRect(cx - R, cy - R, R * 2, R * 2);
   g.restore();
 }
+let SHARE_MODE = 'journey';       /* journey = the whole passport, session = the flight he just finished */
+let SESSION_CARD = null;
 function drawShareCard(){
+  if (SHARE_MODE === 'session' && SESSION_CARD) return drawSessionCard();
   const size = SHARE_SIZES[SHARE_PICK] || SHARE_SIZES['li-post'];
   const W = size.w, H = size.h;
   const f = shareFacts();
@@ -332,6 +335,60 @@ function drawShareCard(){
 
   g.fillStyle = 'rgba(255,255,255,.40)'; g.font = F(500, W * 0.019);
   g.fillText('abdoaldoushy2009.github.io/rehla', m, H - m * 0.55);
+  g.shadowColor = 'transparent'; g.shadowBlur = 0;
+  return c;
+}
+/* the card he shares right after landing: one flight, its real length, his streak */
+function drawSessionCard(){
+  const W = 1080, H = 1920, s = SESSION_CARD;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const F = (w, sz) => `${w} ${Math.round(sz)}px -apple-system, "SF Pro Display", "Helvetica Neue", Segoe UI, Roboto, sans-serif`;
+  const m = Math.round(W * 0.085);
+
+  const bg = g.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#04060d'); bg.addColorStop(0.55, '#070c18'); bg.addColorStop(1, '#0a1224');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  drawStars(g, W, H);
+  drawPlanet(g, W * 0.88, H * 0.60, W * 0.64, 22, 24);
+  const sc = g.createLinearGradient(0, 0, W * 0.92, 0);
+  sc.addColorStop(0, 'rgba(4,6,12,.96)'); sc.addColorStop(0.58, 'rgba(4,6,12,.80)'); sc.addColorStop(1, 'rgba(4,6,12,.12)');
+  g.fillStyle = sc; g.fillRect(0, 0, W, H);
+
+  g.fillStyle = 'rgba(255,255,255,.62)'; g.font = F(600, W * 0.021);
+  if ('letterSpacing' in g) g.letterSpacing = Math.round(W * 0.005) + 'px';
+  g.fillText('REHLA', m, m + W * 0.01);
+  if ('letterSpacing' in g) g.letterSpacing = '0px';
+
+  g.shadowColor = 'rgba(0,0,0,.65)'; g.shadowBlur = W * 0.02;
+  g.fillStyle = 'rgba(255,255,255,.68)'; g.font = F(600, W * 0.030);
+  g.fillText('Landed in', m, H * 0.285);
+
+  g.fillStyle = '#ffffff';
+  const nameSize = W * 0.105;
+  g.font = F(800, nameSize);
+  const words = String(s.en || 'a new country').split(' ');
+  const lines = []; let cur = '';
+  for (const w of words){
+    const t = cur ? cur + ' ' + w : w;
+    if (g.measureText(t).width > W - m * 2 && cur){ lines.push(cur); cur = w; } else cur = t;
+  }
+  if (cur) lines.push(cur);
+  lines.slice(0, 2).forEach((l, i) => g.fillText(l, m, H * 0.285 + nameSize * (1.35 + i)));
+
+  const dur = fmtDur(s.mins || 0);
+  const bigY = H * 0.615;
+  g.fillStyle = '#ffffff'; g.font = F(800, W * 0.19);
+  g.fillText(dur, m - W * 0.006, bigY);
+  g.fillStyle = 'rgba(255,255,255,.72)'; g.font = F(600, W * 0.031);
+  g.fillText('studied, in one flight', m, bigY + W * 0.052);
+
+  g.fillStyle = 'rgba(255,255,255,.66)'; g.font = F(600, W * 0.030);
+  g.fillText((s.streak || 0) + ' day streak', m, bigY + W * 0.135);
+
+  g.fillStyle = 'rgba(255,255,255,.40)'; g.font = F(500, W * 0.021);
+  g.fillText('abdoaldoushy2009.github.io/rehla', m, H - m * 0.5);
   g.shadowColor = 'transparent'; g.shadowBlur = 0;
   return c;
 }
@@ -1610,7 +1667,10 @@ function land(){
   }
   focusExit();
   save(); releaseFreeze(); render();
-  if (c){ notify('You landed in ' + c.en, fmtDur(c.mins) + ' studied. Reach is now ' + fmtNum(S.reach) + ' km.'); showArrival(c); }
+  if (c){
+    SESSION_CARD = {id: c.id, en: c.en, mins: c.mins, streak: S.streak || 0, at: Date.now()};
+    notify('You landed in ' + c.en, fmtDur(c.mins) + ' studied. Reach is now ' + fmtNum(S.reach) + ' km.'); showArrival(c);
+  }
   if (navigator.vibrate) navigator.vibrate([30, 60, 30]);
 }
 
@@ -4279,6 +4339,7 @@ function showArrival(c){
                 <button class="btn ghost" data-close="1">Done</button>`
               : `<button class="btn primary grow" data-close="1">Done</button>`}
     </div>
+    <button class="btn ghost block" style="margin-top:10px" data-act="sharesession">Share this flight</button>
     ${next ? `<div class="formula">${next.en} · ${fmtDur(next.mins)} more · or stop here for today</div>` : ''}`;
   $('modal').classList.add('open');
 }
@@ -4563,7 +4624,13 @@ document.addEventListener('click', e => {
       return;
     }
     if (a === 'focusstop'){ S.focusMode = false; abortFlight(); return; }
-    if (a === 'shareopen'){ SHARE_URL = ''; openSheet('share'); return; }
+    if (a === 'shareopen'){ SHARE_MODE = 'journey'; SHARE_URL = ''; openSheet('share'); return; }
+    if (a === 'sharesession'){
+      if (!SESSION_CARD){ toast('Fly a country to have something to share'); return; }
+      SHARE_MODE = 'session'; SHARE_PICK = 'ig-story'; SHARE_URL = '';
+      const mo = $('modal'); if (mo) mo.classList.remove('open');
+      openSheet('share'); return;
+    }
     if (a === 'sharepick'){ SHARE_PICK = actEl.dataset.p || 'li-post'; SHARE_URL = ''; openSheet('share'); return; }
     if (a === 'sharesend'){ shareSend(); return; }
     if (a === 'sharesave'){ shareSave(); return; }
