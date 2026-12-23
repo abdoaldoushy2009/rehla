@@ -132,18 +132,35 @@ export function init(){
 
 /* Sign in with Google once, and ask for everything in that one consent: the
    profile (name, photo, email) and read-only calendar events. There is no second
-   prompt later. userinfo gives the name and photo; the same token reads the
-   calendar, so the classes are there the moment the sign-in finishes. Anything
-   Google does not return stays empty. */
+   prompt later. If Google refuses the calendar for any reason - the unverified
+   app block, a scope error, a popup that comes back without the permission - the
+   sign-in is retried without it, so a calendar refusal can never keep him out of
+   his own app. userinfo gives the name and photo; the same token reads the
+   calendar, so the classes are there the moment the sign-in finishes. */
 export async function signInGoogle(){
   init();
-  const provider = new GoogleAuthProvider();
-  provider.addScope(CAL_SCOPE);
-  /* consent, not select_account: Google must show the calendar line on the same
-     screen as the profile, or the scope is silently dropped for returning users */
-  provider.setCustomParameters({ prompt: 'consent' });
-  const r = await signInWithPopup(auth, provider);
-  let extra = null, classes = null;
+  let r = null, calAsked = true, calRefused = false;
+  const base = () => {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    return provider;
+  };
+  try{
+    const provider = base();
+    provider.addScope(CAL_SCOPE);
+    /* consent, not select_account: Google must show the calendar line on the same
+       screen as the profile, or the scope is silently dropped for returning users */
+    provider.setCustomParameters({ prompt: 'consent' });
+    r = await signInWithPopup(auth, provider);
+  }catch(e){
+    const code = String((e && (e.code || e.message)) || '');
+    /* he closed the window himself: that is not Google refusing, and signing him
+       in behind his back would be wrong */
+    if (/popup-closed-by-user|cancelled-popup-request/i.test(code)) throw e;
+    calAsked = false; calRefused = true;
+    r = await signInWithPopup(auth, base());
+  }
+  let extra = null, classes = null, calOk = false;
   try{
     const cred = GoogleAuthProvider.credentialFromResult(r);
     const token = cred && cred.accessToken;
@@ -160,13 +177,18 @@ export async function signInGoogle(){
           };
         }
       }catch(e){ /* the profile still works without it */ }
-      /* the calendar, read straight away with the same token. If he refused the
-         calendar line, Google answers 403 and the app simply has no classes. */
-      CAL_TOKEN_CACHE = token;
-      try{ classes = await fetchClasses(token, 35, 14); }catch(e){ classes = null; }
+      /* the calendar, read straight away with the same token. A 403 means the
+         permission was not given, which is a refusal, not a failure to sign in. */
+      try{ classes = await fetchClasses(token, 35, 14); calOk = true; CAL_TOKEN_CACHE = token; }
+      catch(e){ classes = null; calOk = false; calRefused = true; }
     }
   }catch(e){ /* the profile still works without it */ }
-  try{ r.user.googleExtra = extra; r.user.googleClasses = classes; }catch(e){}
+  try{
+    r.user.googleExtra = extra;
+    r.user.googleClasses = classes;
+    r.user.googleCalendar = calOk && calAsked;
+    r.user.googleCalendarRefused = !!calRefused || !calAsked;
+  }catch(e){}
   return r.user;
 }
 export async function signInEmail(email, pass){ init(); const r = await signInWithEmailAndPassword(auth, email, pass); return r.user; }
