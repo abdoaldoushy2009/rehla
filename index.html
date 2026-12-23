@@ -665,7 +665,7 @@
     top:calc(60px + env(safe-area-inset-top));bottom:auto;transform:none;border-radius:18px;z-index:46;
     display:flex;flex-direction:column;padding:0;background:#0d1016;color:#fff;
     border:1px solid rgba(255,255,255,.10);box-shadow:0 14px 36px rgba(6,10,18,.42);overflow:hidden}
-  #bgPlayer.mini .bgv{width:100%;height:84px;border-radius:0;flex:none;overflow:hidden;position:relative;background:#0b0d12}
+  #bgPlayer.mini .bgv{width:100%;height:auto;flex:1 1 auto;min-height:0;border-radius:0;overflow:hidden;position:relative;background:#0b0d12}
   #bgPlayer.mini .bgv iframe{width:100%;height:100%;transform:none;pointer-events:none}
   #bgPlayer.mini .bgmeta{display:block;padding:6px 8px 0;min-width:0;flex:none;height:22px}
   #bgPlayer.mini .bgmeta .bgt{color:#fff;font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -687,6 +687,16 @@
     transform:translateY(-50%);border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35)}
   #bgPlayer.mini .bgminiseek span{font-size:9px;font-weight:600;font-variant-numeric:tabular-nums;
     color:rgba(255,255,255,.7);min-width:24px;text-align:center}
+  /* drag it by the grip, resize it by the corner: the size is his */
+  #bgPlayer .bgdrag,#bgPlayer .bgresize{display:none}
+  #bgPlayer.mini.moved{max-width:none}
+  #bgPlayer.mini .bgdrag,#bgPlayer.mini .bgresize{display:flex;position:absolute;z-index:6;width:26px;height:26px;
+    align-items:center;justify-content:center;color:rgba(255,255,255,.9);background:rgba(10,14,22,.46);
+    border-radius:8px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);touch-action:none}
+  #bgPlayer.mini .bgdrag{left:6px;top:6px;cursor:grab}
+  #bgPlayer.mini .bgresize{right:6px;top:6px;cursor:nwse-resize}
+  #bgPlayer.mini.dragging .bgdrag{cursor:grabbing}
+  #bgPlayer.mini .bgdrag svg,#bgPlayer.mini .bgresize svg{width:14px;height:14px}
   #bgPlayer.mini #bgStart{display:none}
   #bgPlayer.mini #posterPlay{width:34px;height:34px}
   #bgPlayer.mini #posterPlay svg{width:16px;height:16px}
@@ -1633,6 +1643,8 @@
 <div class="toast" id="toast"></div>
 <div id="bgPlayer" aria-hidden="true">
   <div class="bgv"><div id="playerPoster" hidden aria-hidden="true"><button id="posterPlay" data-act="ptoggle" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.8v14.4L19 12z" fill="currentColor"/></svg></button></div><iframe id="bgFrame" title="" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" frameborder="0"></iframe><button id="bgStart" data-act="ptoggle" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.8v14.4L19 12z" fill="currentColor"/></svg></button></div>
+  <div class="bgdrag" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="1.5" fill="currentColor"/><circle cx="15" cy="7" r="1.5" fill="currentColor"/><circle cx="9" cy="12" r="1.5" fill="currentColor"/><circle cx="15" cy="12" r="1.5" fill="currentColor"/><circle cx="9" cy="17" r="1.5" fill="currentColor"/><circle cx="15" cy="17" r="1.5" fill="currentColor"/></svg></div>
+  <div class="bgresize" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10v10H10M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
   <div class="bgmeta"><div class="bgt" id="bgTitle"></div><div class="bgs" id="bgSub"></div></div>
   <div class="bgminiseek" data-act="pseek" role="slider" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" tabindex="0">
     <span id="bgCurM">0:00</span>
@@ -1670,6 +1682,6 @@
 
 <script src="i18n.js?v=5"></script>
 <script src="notify.js?v=1"></script>
-<script type="module" src="app.v224.js"></script>
+<script type="module" src="app.v225.js"></script>
 </body>
 </html>
