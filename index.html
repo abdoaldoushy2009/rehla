@@ -563,6 +563,46 @@
   #bgPlayer.mini .minictl button{color:#fff;width:36px;height:36px}
   #bgPlayer.mini .minictl button svg{width:19px;height:19px}
   #bgPlayer.mini #bgStart{display:none}
+  /* the board's main action, pinned above the mini bar when it is showing */
+  .startbar{position:fixed;left:10px;right:10px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:88;
+    height:54px;border-radius:16px;border:0;background:var(--accent);color:#fff;font-size:16px;font-weight:800;
+    letter-spacing:-.01em;box-shadow:0 10px 26px rgba(20,60,140,.26);cursor:pointer;font-family:inherit}
+  .startbar:active{transform:scale(.99)}
+  body.baron .startbar{bottom:calc(80px + env(safe-area-inset-bottom))}
+  /* on the flight screen the Pause / End row wins the bottom: the bar tucks above it */
+  body.inflight #bgPlayer.mini{bottom:calc(76px + env(safe-area-inset-bottom))}
+  .flightpanel{padding-bottom:84px}
+  #board{padding-bottom:92px}
+  /* Crew: the streak and the daily challenge, given room to breathe */
+  .crewhero{background:var(--surface);border-radius:var(--radius-card,20px);padding:22px 20px;margin-bottom:14px;
+    border:1px solid var(--sep)}
+  .crewbig{display:flex;align-items:baseline;gap:8px;margin-top:6px}
+  .crewbig b{font-size:54px;font-weight:800;letter-spacing:-.04em;line-height:1;color:var(--label)}
+  .crewbig span{font-size:15px;font-weight:600;color:var(--label-3)}
+  .crewline{font-size:13px;font-weight:500;color:var(--label-2);margin-top:10px;line-height:1.45}
+  .crewline.dim{color:var(--label-3)}
+  /* one study card: the ring total and the bars together */
+  .bstudytop{display:flex;align-items:center;gap:16px;margin:4px 0 12px}
+  .bstudying .bring svg{width:66px;height:66px}
+  .bstudying .bring-n{display:none}
+  .bstudymeta{display:flex;flex-direction:column;gap:2px}
+  .bstudymeta b{font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1;color:var(--label)}
+  .bstudymeta span{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--label-3)}
+  .bstudymeta em{font-style:normal;font-size:12px;font-weight:500;color:var(--label-2);margin-top:3px}
+  /* This week: one row per day */
+  .wboard{display:block}
+  .wrow{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:start;
+    padding:9px 0;border-top:1px solid var(--sep)}
+  .wrow:first-child{border-top:0}
+  .wrd{font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--label-3);text-transform:uppercase}
+  .wrd i{display:block;font-style:normal;font-size:13px;font-weight:800;color:var(--label-2);margin-top:2px}
+  .wrow.now .wrd i{color:var(--accent)}
+  .wrsess{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+  .wpill{display:inline-flex;align-items:baseline;gap:6px;background:var(--fill-1);border-radius:9px;padding:5px 8px;min-width:0}
+  .wpill b{font-size:12px;font-weight:700;color:var(--label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px}
+  .wpill i{font-style:normal;font-size:11px;font-weight:600;color:var(--label-3)}
+  .wrsess .wempty{font-size:12px;font-weight:500;color:var(--label-3);padding:5px 0}
+  .wrtot{font-size:12px;font-weight:700;color:var(--label-2);white-space:nowrap;padding-top:3px}
   #bgBar{height:52px;padding:0 8px;display:flex;align-items:center;gap:2px;position:relative}
   #bgBar .bgseek{position:absolute;left:8px;right:8px;top:0;height:14px;display:flex;align-items:center;cursor:pointer}
   #bgBar .bgseek .tr{height:3px;width:100%;border-radius:2px;background:var(--fill-2);overflow:hidden}
@@ -1352,6 +1392,6 @@
 </div>
 
 
-<script type="module" src="app.js?v=165"></script>
+<script type="module" src="app.js?v=167"></script>
 </body>
 </html>

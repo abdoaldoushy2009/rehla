@@ -1403,6 +1403,7 @@ function dailyGet(){
 function renderPanel(){
   const a = S.active;
   if (panel) panel.classList.toggle('flightpanel', !!a);
+  document.body.classList.toggle('inflight', !!a);
   if (a){
     const c = byId.get(a.id);
     if (!c){
@@ -1697,7 +1698,10 @@ function playerMode(){
   if (document.body.classList.contains('gated')) return 'off';
   const inListen = sheet.classList.contains('open') && sheet.dataset.kind === 'listen';
   if (inListen) return 'full';
-  return PLAY.playing ? 'mini' : 'off';
+  /* the bar is the player's home outside Listen: it stays while a video is
+     loaded, so a pause (iOS pauses the frame when the sheet closes) never makes
+     it vanish. Nothing loaded means no bar at all. */
+  return 'mini';
 }
 function playerShouldShow(){ return playerMode() !== 'off'; }
 function syncPlayerChrome(){
@@ -1733,6 +1737,7 @@ function syncPlayerChrome(){
   if (bs0) bs0.textContent = !NOW ? '' : (NOW.kind === 'playlist' ? 'YouTube playlist' : 'YouTube video');
   const yb0 = document.querySelector('.bgyt'); if (yb0) yb0.classList.toggle('on', !!PLAY.yt);
   document.body.classList.toggle('playeron', mode === 'full');
+  document.body.classList.toggle('baron', mode === 'mini');
   box.setAttribute('aria-hidden', on ? 'false' : 'true');
 }
 function closeSheet(){
@@ -2329,85 +2334,26 @@ async function loadSocial(force){
 }
 
 function crewHTML(){
-  const rows = crewStats().sort((a, b) => b.ms - a.ms);
+  /* Crew is now two things only: the streak and the daily challenge. The
+     friends, work groups and messages that used to live here are gone. */
   const st = streakInfo();
-  const h = ms => ms >= 36000000 ? Math.round(ms / 3600000) : (ms / 3600000).toFixed(1);
-  const together = rows.reduce((n, r) => n + r.ms, 0);
-  const flights = S.flights || 0;
-  const signedIn = !!ACCOUNT.user;
-
-  const face = f => f.photo
-    ? `<img src="${f.photo}" alt="" referrerpolicy="no-referrer" style="width:34px;height:34px;border-radius:50%;object-fit:cover;display:block">`
-    : `<span style="width:34px;height:34px;border-radius:50%;background:var(--fill-1);display:grid;place-items:center;font-weight:600;color:var(--label-2)">${(f.name || '?').trim().charAt(0).toUpperCase()}</span>`;
-
-  const friendRows = SOCIAL.friends.map(f => `<div class="item" data-act="friendopen" data-uid="${f.uid}">
-      <span class="flagbox" style="width:34px;height:34px;border-radius:50%;overflow:hidden">${face(f)}</span>
-      <div class="grow"><div class="nm">${f.name}</div>
-        <div class="meta">Level ${f.level || 1} · best streak ${f.bestStreak || 0}</div></div>
-      <span class="tag">›</span></div>`).join('');
-
-  const reqRows = SOCIAL.incoming.map(r => `<div class="item">
-      <div class="grow"><div class="nm">${r.fromName || 'Someone'}</div>
-        <div class="meta">Wants to be friends</div></div>
-      <button class="btn primary sm" data-act="acceptreq" data-id="${r.id}" data-from="${r.from}" data-name="${(r.fromName || '').replace(/"/g, '')}">Accept</button>
-      <button class="btn ghost sm" data-act="declinereq" data-id="${r.id}">Decline</button></div>`).join('');
-
-  const outRows = SOCIAL.outgoing.map(r => `<div class="item"><div class="grow">
-      <div class="nm">Request sent</div><div class="meta">Waiting for them to accept</div></div></div>`).join('');
-
-  const resultRows = SOCIAL.results.map(p => `<div class="item">
-      <span class="flagbox" style="width:34px;height:34px;border-radius:50%;overflow:hidden">${face(p)}</span>
-      <div class="grow"><div class="nm">${p.name || 'Traveller'}</div><div class="meta">Tap Add to ask</div></div>
-      <button class="btn ghost sm" data-act="friendadd" data-uid="${p.uid}" data-name="${(p.name || '').replace(/"/g, '')}">Add</button></div>`).join('');
-
-  const groupRows = (SOCIAL.groups || []).map(g => `<div class="item" data-act="gopen" data-id="${g.id}">
-      <div class="grow"><div class="nm">${g.name}</div>
-        <div class="meta">${(g.members || []).length} member${(g.members || []).length === 1 ? '' : 's'}</div></div>
-      <span class="tag">›</span></div>`).join('');
-
-  const social = !signedIn
-    ? `<div class="notice">Friends need an account. Sign in from Account and this is where your friends, their requests and your work groups live.</div>`
-    : `<div class="sec">Friends${SOCIAL.friends.length ? ' (' + SOCIAL.friends.length + ')' : ''}</div>
-       ${SOCIAL.err ? `<div class="notice warn">${SOCIAL.err}</div>`
-         : SOCIAL.friends.length ? `<div class="list">${friendRows}</div>`
-         : `<div class="empty inline">No friends yet. Search a name below and send a request.</div>`}
-       <div class="sec">Add a friend</div>
-       <div class="crewadd"><input id="friendName" type="text" maxlength="24" placeholder="Their name" autocomplete="off" value="${SOCIAL.term || ''}">
-         <button class="btn primary" data-act="friendfind">Search</button></div>
-       ${resultRows ? `<div class="list" style="margin-top:10px">${resultRows}</div>` : ''}
-       ${(SOCIAL.incoming.length || SOCIAL.outgoing.length) ? `<div class="sec">Requests</div><div class="list">${reqRows}${outRows}</div>` : ''}
-       <div class="sec">Work groups</div>
-       ${(SOCIAL.groups || []).length ? `<div class="list">${groupRows}</div>`
-         : `<div class="empty inline">No work groups yet. Make one for the people you study with.</div>`}
-       <div class="crewadd" style="margin-top:10px"><input id="groupName" type="text" maxlength="40" placeholder="New group name" autocomplete="off">
-         <button class="btn ghost" data-act="gcreate">Create</button></div>`;
-
-  return `<div class="notice">Names added here by hand, on this phone only. Friends below are different: they are on your account, so they follow you to another device.</div>
-    ${social}
-    <div class="crewcols">
-      <div class="colA">
-        <div class="sec">Flying on this phone</div>
-        ${rows.map(r => `<div class="crewrow">
-          <span class="crewdot" style="background:${r.m.color}"></span>
-          <div class="grow"><div class="nm">${r.m.name}${r.m.id === 'me' ? ' <em>· this phone</em>' : ''}</div>
-            <div class="meta">${r.flights} landing${r.flights === 1 ? '' : 's'} · ${h(r.ms)} h studied</div></div>
-          ${r.m.id === 'me' ? '' : `<button class="crewx" data-act="crewdel" data-id="${r.m.id}" aria-label="Remove ${r.m.name}">✕</button>`}
-        </div>`).join('')}
-      </div>
-      <div class="colB">
-        <div class="sec">Add someone</div>
-        <div class="crewadd"><input id="crewName" type="text" maxlength="16" placeholder="Their name" autocomplete="off">
-          <button class="btn primary" data-act="crewadd">Add</button></div>
-        <div class="formula" style="margin-top:10px">Someone who studies on this phone with you. Pick who is flying on the country card before you start a flight.</div>
-      </div>
-    </div>
-    <div class="sec">Together</div>
-    <div class="stats3">
-      <div><b>${h(together)}</b><span>hours</span></div>
-      <div><b>${flights}</b><span>flights</span></div>
-      <div><b>${st.days}</b><span>day streak</span></div>
-    </div>
-    <div class="formula">Reach ${fmtNum(S.reach)} km · ${Object.keys(S.landed).length} countries landed.</div>`;
+  const d = dailyGet();
+  const best = st.best || 0;
+  const todayMs = (dayMap()[dayKey()] || 0);
+  return `
+  <div class="crewhero">
+    <div class="bsub">Your streak</div>
+    <div class="crewbig"><b>${st.days}</b><span>${st.days === 1 ? 'day' : 'days'}</span></div>
+    <div class="crewline">Best ${best} ${best === 1 ? 'day' : 'days'} · a day counts at ${Math.round(STUDY_DAY_MS / 60000)} minutes · one rest day a week is allowed</div>
+    <div class="crewline dim">${todayMs ? fmtDur(Math.round(todayMs / 60000)) + ' studied today' : 'Nothing studied today yet'}</div>
+  </div>
+  <div class="crewhero">
+    <div class="bsub">Daily challenge</div>
+    ${d ? `<div class="crewbig"><b>${d.en || d.id}</b></div>
+      <div class="crewline">${fmtDur(d.mins)} · ${fmtNum(d.dist)} km from your start</div>
+      <button class="btn sunset block" data-act="daily" style="margin-top:16px">Fly it now</button>`
+      : `<div class="crewline">Every country you can reach is already landed, so there is no challenge left today. Extend your reach with another flight.</div>`}
+  </div>`;
 }
 
 /* ============ badges and month comparison ============ */
@@ -2819,12 +2765,16 @@ function boardHTML(){
           stroke-dasharray="${(Math.max(0, Math.min(1, pct)) * 257).toFixed(1)} 257" transform="rotate(-90 50 50)"/></svg>
       <div class="bring-n"><b>${big}</b><span>${small}</span></div></div>`;
   const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const weekBoard = wk.map((d, i) => `<div class="wcol${d.k === todayK ? ' now' : ''}">
-      <div class="wday">${DAYS[i]}<i>${d.d.getDate()}</i></div>
-      ${d.items.slice(0, 4).map(x => { const c = byId.get(x.id);
-        return `<div class="wcard"><b>${c ? (c.en || c.id) : (x.id || 'Study')}</b><span>${Math.round((x.ms || 0) / 60000)}m${x.sub ? ' · ' + x.sub : ''}</span></div>`; }).join('')}
-      ${d.items.length > 4 ? `<div class="wmore">+${d.items.length - 4} more</div>` : ''}
-      ${!d.items.length ? '<div class="wempty">-</div>' : ''}</div>`).join('');
+  /* one row per day: the day, its sessions, and the day's total. An empty day
+     is a thin quiet row, not a hole in the week. */
+  const weekBoard = wk.map((d, i) => `<div class="wrow${d.k === todayK ? ' now' : ''}">
+      <div class="wrd">${DAYS[i]}<i>${d.d.getDate()}</i></div>
+      <div class="wrsess">${d.items.length
+        ? d.items.map(x => { const c = byId.get(x.id);
+            return `<span class="wpill"><b>${c ? (c.en || c.id) : (x.id || 'Study')}</b><i>${Math.round((x.ms || 0) / 60000)}m${x.sub ? ' · ' + x.sub : ''}</i></span>`; }).join('')
+        : '<span class="wempty">nothing</span>'}</div>
+      <div class="wrtot">${d.ms ? hhmm(d.ms) : ''}</div>
+    </div>`).join('');
   const bestDay = wk.reduce((a, b) => (b.ms > a.ms ? b : a), wk[0]);
   const longest = (S.sessions || []).reduce((a, b) => Math.max(a, b.ms || 0), 0);
   const habitsToday = rows.map(r => ({ ...r, on: habOn(r, todayK), src: habSource(r, todayK), streak: habStreak(r) }));
@@ -2833,8 +2783,6 @@ function boardHTML(){
   return `
   <div class="bhead"><h1>Your board</h1><p>${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p></div>
   <div class="bgrid">
-    <div class="bcard bring-card"><div class="bsub">Study hours</div>${ring(hours / 40, hours.toFixed(1), 'hours total', 'var(--accent)')}
-      <div class="bfoot">${todayMsLine(wk, todayK)}</div></div>
     <div class="bcard bring-card"><div class="bsub">Best streak</div>${ring(st.best / 30, st.best, st.best === 1 ? 'day' : 'days', '#0aa3a3')}
       <div class="bfoot">${st.days} running now</div></div>
     <div class="bcard bstrip-card">
@@ -2847,7 +2795,12 @@ function boardHTML(){
         <span class="bname">${r.name}${r.src ? ` <em>${r.src}</em>` : ''}</span>
         <span class="bstreak">${r.streak ? r.streak + 'd' : '-'}</span></div>`).join('')}</div>`
       : `<div class="bempty">No habits yet. Add them in Habits.</div>`}</div>
-    <div class="bcard byear"><div class="bsub">Study time</div>${statsHTML()}</div>
+    <div class="bcard byear bstudy"><div class="bsub">Study time</div>
+      <div class="bstudytop">
+        <div class="bstudying">${ring(hours / 40, hours.toFixed(1), 'hours total', 'var(--accent)')}</div>
+        <div class="bstudymeta"><b>${hours.toFixed(1)}</b><span>hours total</span><em>${todayMsLine(wk, todayK)}</em></div>
+      </div>
+      ${statsHTML()}</div>
     <div class="bcard bwide"><div class="bsub">This week</div><div class="wboard">${weekBoard}</div></div>
     <div class="bcard"><div class="bsub">The week in numbers</div><div class="bnums">
       <div><b>${wk.reduce((a, b) => a + b.items.length, 0)}</b><span>sessions</span></div>
@@ -2864,6 +2817,7 @@ function boardHTML(){
     <div class="bcard"><div class="bsub">Subjects</div>${radarSVG()}</div>
     ${adSlot('board')}
   </div>
+  <button class="startbar" data-act="startstudy">Start studying</button>
   <div class="bfoot2"><button class="flink" data-act="shareopen">Share your journey</button><span class="fdot">·</span><a href="privacy.html">Privacy</a><span id="visitWrap"${VISITS === null ? ' hidden' : ''}> · <span id="visitN">${VISITS === null ? '' : VISITS.toLocaleString('en-GB')}</span> visits</span></div>`;
 }
 function todayMsLine(wk, k){
@@ -2889,7 +2843,7 @@ function navHTML(){
     ['countries','Countries', `${C.length} countries · distance and flight time`, ''],
     ['share','Share', 'Your journey as a card you can post', ''],
     ['passport','Passport', landed ? `${landed} landed, with dates` : 'Every country you land, with dates', String(landed)],
-    ['crew','Crew', 'Fly together on this device', String(crewList().length)],
+    ['crew','Crew', 'Your streak and the daily challenge', String(streakInfo().days)],
     ['listen','Listen', 'Any YouTube link, playing while you fly', S.listen ? 'on' : ''],
     ['habits','Habits', habList().length ? `${habList().length} habits, ${habTick()} ticks this month` : 'Your own habits, day by day', habOverall() + '%'],
     ['privacy','Privacy', 'What Rehla stores and what it does not', ''],
@@ -3423,25 +3377,6 @@ function startItem(x){
 
 /* The default is the bar, not the player: artwork, name, one play button.
    Tapping it opens the full player as its own sheet. */
-function miniBarHTML(){
-  const pct = PLAY.dur ? Math.max(0, Math.min(100, PLAY.t / PLAY.dur * 100)) : 0;
-  const cover = NOW.art ? `<img src="${NOW.art}" alt="">`
-    : NOW.kind === 'audio' ? '<span>♪</span>'
-    : NOW.kind === 'playlist' ? '<span>List</span>'
-    : NOW.kind === 'spotify' ? '<span>Spotify</span>'
-    : `<img src="https://i.ytimg.com/vi/${NOW.id}/mqdefault.jpg" alt="" loading="lazy" onerror="this.style.display='none'">`;
-  return `<div class="minibar" data-act="playeropen" role="button" tabindex="0" aria-label="Open the player">
-    <div class="mb-art">${cover}</div>
-    <div class="mb-text"><div class="mb-name">${shortName(NOW.title) || 'Playing'}</div>
-      <div class="mb-artist">${NOW.artist || (NOW.kind === 'audio' ? 'Your own track' : NOW.kind === 'spotify' ? 'Spotify' : 'Rehla · study flight')}</div></div>
-    <button class="mb-play" data-act="ptoggle" aria-label="${PLAY.playing ? 'Pause' : 'Play'}">
-      ${PLAY.playing
-        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1.4" fill="currentColor"/><rect x="14" y="4.5" width="4" height="15" rx="1.4" fill="currentColor"/></svg>'
-        : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.8v14.4L19 12z" fill="currentColor"/></svg>'}
-    </button>
-    <div class="mb-bar"><i style="width:${pct}%"></i></div>
-  </div>`;
-}
 function plRow(x){
   const nm = shortName(x.title || x.file) || (x.kind === 'playlist' ? 'YouTube playlist' : x.kind === 'audio' ? 'Your track' : 'YouTube video');
   const kind = x.kind === 'playlist' ? 'Playlist' : x.kind === 'spotify' ? 'Spotify' : x.kind === 'audio' ? 'Your file' : 'Video';
@@ -4273,6 +4208,13 @@ document.addEventListener('click', e => {
     if (a === 'pick'){ const c = byId.get(actEl.dataset.id); if (c){ sel = c; $('modal').classList.remove('open'); closeSheet(); render(); } return; }
     if (a === 'start'){ if (sel) beginFlight(sel.id); return; }
     if (a === 'daily'){ const d = dailyGet(); if (d){ sel = d; beginFlight(d.id); } return; }
+    /* the board's main action: the daily challenge if there is one, otherwise
+       the country list, so it always does something */
+    if (a === 'startstudy'){
+      const d = dailyGet();
+      if (d){ sel = d; beginFlight(d.id); return; }
+      VIEW = 'countries'; render(); return;
+    }
     if (a === 'pause') return pauseFlight();
     if (a === 'resume') return resumeFlight();
     if (a === 'abort') return abortFlight();
