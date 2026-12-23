@@ -48,6 +48,7 @@
   /* ================= design tokens ================= */
   :root{
     --font:-apple-system,BlinkMacSystemFont,"SF Arabic","SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;
+    --font-display:"SF Arabic Rounded","SF Pro Rounded",-apple-system,BlinkMacSystemFont,"SF Arabic","SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;
     --radius-card:20px;
     --radius-group:12px;
     --blur:34px;
@@ -251,7 +252,7 @@
     box-shadow:0 10px 30px rgba(0,0,0,.10),inset 0 0 0 .5px var(--nav-line),inset 0 1px 0 rgba(255,255,255,.35)}
   .hud > *{pointer-events:auto}
   .brand{display:flex;align-items:center;gap:7px;background:none;border:0;padding:0;cursor:pointer;color:inherit}
-  .brand b{font-size:17px;font-weight:600;letter-spacing:-.02em}
+  .brand b{font-size:17px;font-weight:600;letter-spacing:-.02em;font-family:var(--font-display)}
   .brand .bmark{width:17px;height:17px;color:var(--label);display:block;flex:none}
   .brand .bmark svg{width:100%;height:100%;display:block}
   .hud .grow{flex:1}
@@ -439,7 +440,7 @@
   .btn.danger{background:#e0483c;color:#fff}
   .hsw.on{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--accent)}
   .bhead{padding:6px 4px 12px}
-  .bhead h1{margin:0;font-size:26px;font-weight:800;letter-spacing:-.03em;color:var(--label)}
+  .bhead h1{margin:0;font-size:26px;font-weight:800;letter-spacing:-.03em;color:var(--label);font-family:var(--font-display)}
   .bhead p{margin:3px 0 0;font-size:12.5px;color:var(--label-3)}
   .bgrid{display:grid;grid-template-columns:1fr;gap:10px}
   .bcard{background:var(--surface);border-radius:18px;padding:14px;min-width:0}
@@ -868,7 +869,7 @@
   .sheet header.bar .done{position:absolute;right:6px;top:50%;transform:translateY(-50%);
     background:none;border:0;color:var(--accent);font:inherit;font-size:17px;font-weight:600;
     padding:0 10px;min-height:44px;cursor:pointer}
-  .sheet .content .ltitle{font-size:34px;font-weight:800;letter-spacing:-.03em;line-height:1.08;
+  .sheet .content .ltitle{font-family:var(--font-display);font-size:34px;font-weight:800;letter-spacing:-.03em;line-height:1.08;
     margin:6px 4px 18px}
   .sheet .content{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
     padding:0 16px 40px;flex:1 1 auto;min-height:0}
@@ -966,7 +967,7 @@
   .pf-av{padding:0;border:0;background:none;display:block;border-radius:50%;cursor:pointer}
   .pf-av:active{transform:scale(.97)}
   .pf-id{min-width:0;flex:1}
-  .pf-name{font-size:26px;font-weight:800;letter-spacing:-.03em;line-height:1.12;
+  .pf-name{font-family:var(--font-display);font-size:26px;font-weight:800;letter-spacing:-.03em;line-height:1.12;
     overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .pf-region{display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--label-2);margin-top:5px}
   .pf-region .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none}
@@ -1191,7 +1192,7 @@
     .hbgrid{grid-template-columns:repeat(7,17px)}
     .hbc{height:17px}
     .hbbody{justify-content:space-between}
-    .bhead h1{font-size:30px}
+    .bhead h1{font-size:30px;font-family:var(--font-display)}
     .bwide{grid-column:span 4}
     .byear{grid-column:span 4}
     /* the year grid fills the card instead of hugging its left edge */
