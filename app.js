@@ -2706,35 +2706,69 @@ function habStreak(r){
   }
   return n;
 }
-/* This year, as bars: height is the day's study time. A square-root scale, so a
-   normal day is still a visible bar next to his best one. */
-function yearBars(){
-  const days = 30;
-  const per = {};
+/* The stats card: day, month or year, always as bars whose height is the time.
+   A square-root scale keeps a normal day visible next to his best one. */
+function statsRange(){ return (S.statsRange === 'day' || S.statsRange === 'year') ? S.statsRange : 'month'; }
+function statsData(){
+  const r = statsRange();
+  const now = new Date();
+  const byDay = {};
   for (const x of (S.sessions || [])){
     if ((x.ms || 0) < 60000) continue;
     const k = dayKey(new Date(x.t));
-    per[k] = (per[k] || 0) + x.ms;
+    byDay[k] = (byDay[k] || 0) + x.ms;
   }
-  const list = [];
-  const now = new Date();
-  for (let i = days - 1; i >= 0; i--){
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
-    list.push({ d, k: dayKey(d), ms: per[dayKey(d)] || 0 });
+  const bars = [], labels = [];
+  if (r === 'day'){
+    const k = dayKey(now);
+    const per = new Array(24).fill(0);
+    for (const x of (S.sessions || [])){
+      if ((x.ms || 0) < 60000) continue;
+      const d = new Date(x.t);
+      if (dayKey(d) !== k) continue;
+      per[d.getHours()] += x.ms;
+    }
+    for (let h = 0; h < 24; h++){ bars.push({ ms: per[h], label: h }); labels.push(h % 6 === 0 ? String(h) : ''); }
+    return { bars, labels, total: per.reduce((a, b) => a + b, 0), unit: 'today', best: 0 };
   }
-  const max = Math.max.apply(null, list.map(x => x.ms).concat([1]));
-  const bars = list.map(x => {
+  if (r === 'year'){
+    const y = now.getFullYear();
+    const per = new Array(12).fill(0);
+    for (const k in byDay){ const d = new Date(k + 'T12:00:00'); if (d.getFullYear() === y) per[d.getMonth()] += byDay[k]; }
+    const M = ['J','F','M','A','M','J','J','A','S','O','N','D'];
+    for (let m = 0; m < 12; m++){ bars.push({ ms: per[m], label: M[m] }); labels.push(M[m]); }
+    return { bars, labels, total: per.reduce((a, b) => a + b, 0), unit: String(y), best: 0 };
+  }
+  const y = now.getFullYear(), m = now.getMonth();
+  const dim = new Date(y, m + 1, 0).getDate();
+  const per = new Array(dim).fill(0);
+  let best = 0, bestDay = 0;
+  for (let d = 1; d <= dim; d++){
+    const k = dayKey(new Date(y, m, d));
+    per[d - 1] = byDay[k] || 0;
+    if (per[d - 1] > best){ best = per[d - 1]; bestDay = d; }
+  }
+  for (let d = 1; d <= dim; d++){ bars.push({ ms: per[d - 1], label: d }); labels.push(d === 1 || d % 5 === 0 ? String(d) : ''); }
+  return { bars, labels, total: per.reduce((a, b) => a + b, 0), unit: new Date(y, m, 1).toLocaleDateString('en-GB', { month: 'long' }), best, bestDay };
+}
+function statsHTML(){
+  const r = statsRange();
+  const { bars, labels, total, unit, best, bestDay } = statsData();
+  const max = Math.max.apply(null, bars.map(x => x.ms).concat([1]));
+  const cols = bars.map(x => {
     const h = x.ms ? Math.max(6, Math.round(Math.sqrt(x.ms / max) * 100)) : 3;
-    return `<i class="ybar${x.ms ? ' on' : ''}" style="height:${h}%" title="${x.d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}${x.ms ? ' · ' + hrsOf(x.ms).toFixed(1) + 'h' : ' · nothing'}"></i>`;
+    return `<i class="ybar${x.ms ? ' on' : ''}" style="height:${h}%" title="${x.ms ? hrsOf(x.ms).toFixed(1) + 'h' : 'nothing'}"></i>`;
   }).join('');
-  /* month labels under the bars, only where the month changes */
-  let last = '';
-  const labels = list.map(x => {
-    const m = x.d.toLocaleDateString('en-GB', { month: 'short' });
-    if (m !== last){ last = m; return `<i>${m}</i>`; }
-    return '<i></i>';
-  }).join('');
-  return `<div class="ybars">${bars}</div><div class="ylabels">${labels}</div>`;
+  const labs = labels.map(t => `<i>${t}</i>`).join('');
+  const seg = [['day', 'Day'], ['month', 'Month'], ['year', 'Year']].map(([k, nm]) =>
+    `<button class="sseg-b${r === k ? ' on' : ''}" data-act="srange" data-r="${k}" aria-pressed="${r === k}">${nm}</button>`).join('');
+  const sub = r === 'month' && best
+    ? `Best day ${bestDay} · ${hrsOf(best).toFixed(1)}h`
+    : r === 'year' ? 'Twelve months of study' : 'Hours of study today';
+  return `<div class="shead"><div class="sseg">${seg}</div>
+      <div class="stot"><b>${hrsOf(total).toFixed(1)}</b><span>hours ${unit}</span></div></div>
+    <div class="ybars">${cols}</div><div class="ylabels">${labs}</div>
+    <div class="bfoot">${sub}</div>`;
 }
 function boardHeat(rows){
   const now = new Date(), y = now.getFullYear(), total = rows.length || 1;
@@ -2809,8 +2843,7 @@ function boardHTML(){
         <span class="bname">${r.name}${r.src ? ` <em>${r.src}</em>` : ''}</span>
         <span class="bstreak">${r.streak ? r.streak + 'd' : '-'}</span></div>`).join('')}</div>`
       : `<div class="bempty">No habits yet. Add them in Habits.</div>`}</div>
-    <div class="bcard byear"><div class="bsub">This year</div>${yearBars()}
-      <div class="bfoot">Each bar is a day of study. Taller means more hours.</div></div>
+    <div class="bcard byear"><div class="bsub">Study time</div>${statsHTML()}</div>
     <div class="bcard bwide"><div class="bsub">This week</div><div class="wboard">${weekBoard}</div></div>
     <div class="bcard"><div class="bsub">The week in numbers</div><div class="bnums">
       <div><b>${wk.reduce((a, b) => a + b.items.length, 0)}</b><span>sessions</span></div>
@@ -4396,6 +4429,7 @@ document.addEventListener('click', e => {
       save(); openSheet('habits');
       return;
     }
+    if (a === 'srange'){ S.statsRange = actEl.dataset.r; save(); renderBoard(); return; }
     if (a === 'btick'){
       habToggleRow(actEl.dataset.h, actEl.dataset.d);
       renderBoard(); return;
