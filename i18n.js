@@ -1,5 +1,6 @@
 /* Rehla copy dictionary. Every word the app says lives here, not inline.
-   Arabic is the default on a fresh device; the switch is in Account.
+   English is the default on a fresh device; Arabic is one tap away in Account,
+   and the choice is remembered per device.
    Rules that are not negotiable:
    - his own habit names, subject names and video titles are never translated;
    - country names stay as they are, they are proper nouns and match the flags;
@@ -233,6 +234,46 @@ const AR = {
   'Your password is held by Firebase, never by this app. Nothing is shared with anyone else, and no one can find you in the app until you add them yourself.':
     'الباسورد محفوظ عند Firebase، مش عند التطبيق. مفيش حاجة بتتشارك مع حد، ومحدش يقدر يلاقيك في التطبيق غير لما تضيفه بنفسك.',
 
+  /* the share sheet */
+  'Your own numbers, nothing made up.': 'أرقامك الحقيقية، مفيش حاجة متألفة.',
+  'Share opens your phone\'s own sheet, so it goes straight into WhatsApp or LinkedIn. Save puts the picture in your photos.':
+    'المشاركة بتفتح شيت التليفون نفسه، فبتروح على طول لواتساب أو LinkedIn. الحفظ بيحط الصورة في صورك.',
+  'Drawing your card…': 'بيرسم الكارت…',
+  'Your journey card': 'كارت رحلتك',
+  /* the card after a landing */
+  'Capital': 'العاصمة',
+  'Currency': 'العملة',
+  'Independent since': 'استقلت سنة',
+  'Area': 'المساحة',
+  'Area:': 'المساحة:',
+  'Population': 'السكان',
+  'Population:': 'السكان:',
+  'Share this flight': 'شارك الرحلة دي',
+  'Your reach grew by': 'مداك كبر',
+  'Not enough data for this country yet.': 'مفيش بيانات كفاية عن البلد دي لسه.',
+  /* notifications */
+  'Notifications': 'الإشعارات',
+  'Get a nudge when the day is running out': 'خد تنبيه لو اليوم بيخلص',
+  'On the iPhone': 'على الآيفون',
+  'Add Rehla to your Home Screen first: Share, then Add to Home Screen. Notifications cannot reach a Safari tab.':
+    'ضيف رحلة على الشاشة الرئيسية الأول: من Share، بعدين Add to Home Screen. الإشعارات مش بتوصل لتاب في Safari.',
+  'Blocked in this browser': 'المتصفح قافلها',
+  'Allow notifications for this site in the browser settings, then come back.':
+    'اسمح بالإشعارات للموقع ده من إعدادات المتصفح، وبعدين ارجع.',
+  'An evening nudge when today has no study in it, and a reminder about half an hour before a class. Nothing else.':
+    'تنبيه بالليل لو النهاردة مفيهاش مذاكرة، وتذكير قبل الـ class بنص ساعة تقريبًا. مفيش حاجة تانية.',
+  'Turn off': 'اقفلها',
+  'Removes this device. Nothing is sent here again.': 'بيشيل الجهاز ده. مفيش حاجة تتبعت هنا تاني.',
+  'Turn on notifications': 'شغّل الإشعارات',
+  'Notifications are on for this device': 'الإشعارات شغالة على الجهاز ده',
+  'On the iPhone, add Rehla to your Home Screen first': 'على الآيفون، ضيف رحلة على الشاشة الرئيسية الأول',
+  'This browser is blocking notifications for the site': 'المتصفح قافل الإشعارات للموقع',
+  'This browser cannot receive notifications': 'المتصفح ده مش بيستقبل إشعارات',
+  'Could not turn notifications on': 'معرفتش أشغّل الإشعارات',
+  'Notifications are off for this device': 'الإشعارات مقفولة على الجهاز ده',
+  'off': 'مقفول',
+  'on': 'شغال',
+
   /* ---------- misc ---------- */
   'Close': 'اقفل',
   'Start': 'ابدأ',
@@ -269,6 +310,19 @@ const AR = {
 /* Lines that carry a number or a name inside them. Each pair is [regex, replacement];
    $1, $2 ... are the captured pieces and stay in Latin digits, as they are. */
 const AR_PAT = [
+  [/^([\d,]+) × ([\d,]+)\. Your own numbers, nothing made up\.$/, '\u2066$1 × $2\u2067. أرقامك الحقيقية، مفيش حاجة متألفة.'],
+  [/^Capital: (.+)$/, 'العاصمة: \u2066$1\u2067'],
+  [/^Currency: (.+)$/, 'العملة: \u2066$1\u2067'],
+  [/^Independent since (.+)$/, 'استقلت سنة \u2066$1\u2067'],
+  [/^Area: (.+)$/, 'المساحة: \u2066$1\u2067'],
+  [/^Area (.+)$/, 'المساحة \u2066$1\u2067'],
+  [/^Population: (.+)$/, 'السكان: \u2066$1\u2067'],
+  [/^Population (.+)$/, 'السكان \u2066$1\u2067'],
+  [/^(.+) · (\d+)h (\d+)m more · or stop here for today$/, '$1 · $2س $3د كمان · أو خلص هنا للنهاردة'],
+  [/^You landed in (.+)$/, 'وصلت $1'],
+  [/^Fly on to (.+)$/, 'طِر بعد كده لـ $1'],
+  [/^Your reach grew by ([\d,\.]+) km — now ([\d,\.]+) km\.$/, 'مداك كبر $1 كم — بقى $2 كم.'],
+  [/^(\d+)h (\d+)m more · or stop here for today$/, '$1س $2د كمان · أو خلص هنا للنهاردة'],
   [/^([\d,\.]+) km beyond your reach$/, '$1 كم بره مداك'],
   [/^([\d,\.]+) km away$/, '$1 كم بعيد'],
   [/^([\d,\.]+) km beyond your reach$/, '$1 كم بره مداك'],
@@ -311,7 +365,7 @@ function trPattern(s){
 }
 
 let LANG = (function () {
-  try { return localStorage.getItem('rehla.lang') || 'ar'; } catch (e) { return 'ar'; }
+  try { return localStorage.getItem('rehla.lang') || 'en'; } catch (e) { return 'en'; }
 })();
 
 function t(s) {
