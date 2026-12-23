@@ -4021,7 +4021,7 @@ function accountHTML(){
     <button data-act="setlang" data-lang="ar" class="${(window.getLang && window.getLang()==='ar')?'on':''}">العربية</button>
     <button data-act="setlang" data-lang="en" class="${(window.getLang && window.getLang()==='en')?'on':''}">English</button>
   </div>
-  <div class="sub" style="margin:6px 4px 0">English is the default. Arabic is one tap away, and the choice is remembered on this device.</div>`;
+  <div class="sub" style="margin:6px 4px 0">English is the default. Arabic is one tap away, and the choice is remembered on this device.</div>` + notifyRowHTML();
   if (!u) return `<div class="sec">Save your progress</div>
     <div class="notice">Everything you have flown is stored in this browser only. Sign in and it follows you to any device.</div>
     <button class="btn primary block" data-act="google" style="margin-top:12px">Continue with Google</button>
@@ -4422,6 +4422,43 @@ function journeyHTML(){
     <div class="formula">Each stop costs the study time it takes to fly there: great-circle distance ÷ 850 km/h plus 30 minutes. Tap a stop to fly it when it is in reach.</div>`;
 }
 /* ============ arrival ============ */
+/* ============ notifications: the switch and the one offer ============ */
+function nkit(){ return window.rehlaNotifyKit || null; }
+function notifyAskOnce(){
+  try { localStorage.setItem('rehla.notifyAsk','1'); } catch(e){}
+}
+function notifyOfferHTML(){
+  const k = nkit(); if (!k) return '';
+  if (k.state() !== 'default' || k.needsHomeScreen()) return '';
+  let asked = false; try { asked = localStorage.getItem('rehla.notifyAsk') === '1'; } catch(e){}
+  if (asked) return '';
+  return `<button class="btn ghost block" style="margin-top:10px" data-act="notifyon">Get a nudge when the day is running out</button>`;
+}
+function notifyRowHTML(){
+  const k = nkit(); if (!k) return '';
+  const st = k.state();
+  if (st === 'unsupported') return '';
+  const head = '<div class="sec">Notifications</div>';
+  if (k.needsHomeScreen()){
+    return head + `<div class="list"><div class="item"><div class="grow"><div class="nm">On the iPhone</div>
+      <div class="meta">Add Rehla to your Home Screen first: Share, then Add to Home Screen. Notifications cannot reach a Safari tab.</div></div></div></div>`;
+  }
+  if (st === 'denied'){
+    return head + `<div class="list"><div class="item"><div class="grow"><div class="nm">Blocked in this browser</div>
+      <div class="meta">Allow notifications for this site in the browser settings, then come back.</div></div></div></div>`;
+  }
+  if (st === 'granted'){
+    return head + `<div class="list">
+      <div class="item"><div class="grow"><div class="nm">Notifications</div>
+        <div class="meta">An evening nudge when today has no study in it, and a reminder about half an hour before a class. Nothing else.</div></div><span class="tag">on</span></div>
+      <div class="item" data-act="notifyoff"><div class="grow"><div class="nm">Turn off</div>
+        <div class="meta">Removes this device. Nothing is sent here again.</div></div></div>
+    </div>`;
+  }
+  return head + `<div class="list"><div class="item" data-act="notifyon"><div class="grow"><div class="nm">Turn on notifications</div>
+    <div class="meta">An evening nudge when today has no study in it, and a reminder about half an hour before a class. Nothing else.</div></div><span class="tag">off</span></div></div>`;
+}
+
 function showArrival(c){
   const facts = (c.f || []).slice(0, 5);
   const next = C.find(x => !S.landed[x.id] && x.dist <= S.reach);
@@ -4437,6 +4474,7 @@ function showArrival(c){
               : `<button class="btn primary grow" data-close="1">Done</button>`}
     </div>
     <button class="btn ghost block" style="margin-top:10px" data-act="sharesession">Share this flight</button>
+    ${notifyOfferHTML()}
     ${next ? `<div class="formula">${next.en} · ${fmtDur(next.mins)} more · or stop here for today</div>` : ''}`;
   $('modal').classList.add('open');
   if (window.trHTML) window.trHTML($('modalBox'));
@@ -4464,6 +4502,29 @@ document.addEventListener('click', e => {
   if (thEl){ applyTheme(thEl.dataset.themeSet, true); return; }
   const lgEl = e.target.closest('[data-act="setlang"]');
   if (lgEl){ if (window.setLang) window.setLang(lgEl.dataset.lang); return; }
+  const nOn = e.target.closest('[data-act="notifyon"]');
+  if (nOn){
+    const k = nkit(); if (!k) return;
+    notifyAskOnce();
+    k.enable().then(r => {
+      if (r.ok) toast('Notifications are on for this device');
+      else if (r.reason === 'homescreen') toast('On the iPhone, add Rehla to your Home Screen first');
+      else if (r.reason === 'denied') toast('This browser is blocking notifications for the site');
+      else if (r.reason === 'unsupported') toast('This browser cannot receive notifications');
+      else toast('Could not turn notifications on');
+      if (sheet.classList.contains('open') && sheet.dataset.kind === 'account') openSheet('account');
+    });
+    return;
+  }
+  const nOff = e.target.closest('[data-act="notifyoff"]');
+  if (nOff){
+    const k = nkit(); if (!k) return;
+    k.disable().then(() => {
+      toast('Notifications are off for this device');
+      if (sheet.classList.contains('open') && sheet.dataset.kind === 'account') openSheet('account');
+    });
+    return;
+  }
   const actEl = e.target.closest('[data-act]');
   /* only a button that names an action is an action; one with an empty data-act
      falls through to the close handling below */
