@@ -67,56 +67,98 @@ export async function connectCalendar(){
 let LAST_CAL = null;
 export const lastCalendar = () => LAST_CAL;
 
+/* Which calendars the token can see, and what each one holds in the window.
+   The classes he cares about may not live on the primary calendar - a school or
+   faculty calendar is usually a separate one - so the read asks for the list
+   first, then reads every calendar it is allowed to. calendarList needs a wider
+   scope than events, so a 403 there is recorded, not thrown: the primary read
+   still runs and the diagnostics say which happened. */
 export async function fetchClasses(token, daysBack = 35, daysAhead = 14){
   const from = new Date(Date.now() - daysBack * 86400000);
   const to = new Date(Date.now() + daysAhead * 86400000);
   const diag = { at: Date.now(), from: from.toISOString(), to: to.toISOString(),
-                 daysBack, daysAhead, status: 0, error: '', items: 0, withStart: 0, classes: 0, ok: false };
+                 daysBack, daysAhead, status: 0, error: '', items: 0, withStart: 0, classes: 0,
+                 ok: false, scopes: '', hasCalendarScope: false, listStatus: 0,
+                 calendars: [] };
   LAST_CAL = diag;
-  const u = new URL('https://www.googleapis.com/calendar/v3/calendars/primary/events');
-  u.searchParams.set('timeMin', from.toISOString());
-  u.searchParams.set('timeMax', to.toISOString());
-  u.searchParams.set('singleEvents', 'true');
-  u.searchParams.set('orderBy', 'startTime');
-  u.searchParams.set('maxResults', '250');
-  u.searchParams.set('fields', 'items(id,summary,start,status)');
-  let r;
-  try{ r = await fetch(u.toString(), { headers: { Authorization: 'Bearer ' + token } }); }
-  catch(e){ diag.error = 'network: ' + String((e && e.message) || e); throw e; }
-  diag.status = r.status;
-  if (!r.ok){
-    /* Google's own reason, kept verbatim: 403 access_denied is a refused scope,
-       401 is a dead token, anything else is a real API error */
-    let body = '';
-    try{ body = await r.text(); }catch(e){}
-    const m = /"reason"\s*:\s*"([^"]+)"/.exec(body);
-    diag.error = 'HTTP ' + r.status + (m ? ' ' + m[1] : '');
-    try{ diag.message = (/"(?:message)"\s*:\s*"([^"]+)"/.exec(body) || [])[1] || ''; }catch(e){}
-    throw new Error('calendar-' + r.status + (m ? ' ' + m[1] : ''));
-  }
-  const j = await r.json();
-  diag.items = (j.items || []).length;
+  const H = { Authorization: 'Bearer ' + token };
+
+  /* 1. what the token is actually allowed to do */
+  try{
+    const ti = await fetch('https://oauth2.googleapis.com/tokeninfo?access_token=' + encodeURIComponent(token));
+    if (ti.ok){
+      const j = await ti.json();
+      diag.scopes = String(j.scope || '');
+      diag.hasCalendarScope = /calendar/.test(diag.scopes);
+    } else diag.scopes = 'tokeninfo HTTP ' + ti.status;
+  }catch(e){ diag.scopes = 'tokeninfo failed'; }
+
+  /* 2. every calendar the token can list */
+  const cals = [];
+  try{
+    const lr = await fetch('https://www.googleapis.com/calendar/v3/users/me/calendarList?fields=items(id,summary,primary,accessRole,selected)', { headers: H });
+    diag.listStatus = lr.status;
+    if (lr.ok){
+      const lj = await lr.json();
+      for (const c of (lj.items || [])) cals.push({ id: c.id, summary: c.summary || c.id, primary: !!c.primary, role: c.accessRole || '' });
+    }
+  }catch(e){ diag.listStatus = -1; }
+  if (!cals.length) cals.push({ id: 'primary', summary: 'Primary', primary: true, role: 'owner' });
+  diag.calendars = cals.map(c => ({ id: c.id, summary: c.summary, role: c.role, events: 0, error: '' }));
+
   const dayKeyOf = d => {
     const t = new Date(d);
     return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
   };
   const byName = new Map();
-  for (const e of (j.items || [])){
-    if (!e || e.status === 'cancelled' || !e.start || !e.start.dateTime) continue;
-    diag.withStart++;
-    const title = String(e.summary || 'Class').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Class';
-    const k = title.toLowerCase();
-    const at = Date.parse(e.start.dateTime);
-    if (!isFinite(at)) continue;
-    const row = byName.get(k) || { id: 'c' + Math.abs(hash32(k)).toString(36), title, days: [], next: 0 };
-    const dk = dayKeyOf(at);
-    if (!row.days.includes(dk)) row.days.push(dk);
-    if (at >= Date.now() && (!row.next || at < row.next)) row.next = at;
-    byName.set(k, row);
+  let firstError = '';
+
+  /* 3. read each calendar. Recurring events are expanded into their instances by
+     singleEvents=true, which is what puts a weekly class on the days it meets. */
+  for (let i = 0; i < Math.min(cals.length, 6); i++){
+    const cal = cals[i];
+    const u = new URL('https://www.googleapis.com/calendar/v3/calendars/' + encodeURIComponent(cal.id) + '/events');
+    u.searchParams.set('timeMin', from.toISOString());
+    u.searchParams.set('timeMax', to.toISOString());
+    u.searchParams.set('singleEvents', 'true');
+    u.searchParams.set('orderBy', 'startTime');
+    u.searchParams.set('maxResults', '250');
+    u.searchParams.set('fields', 'items(id,summary,start,status,recurringEventId)');
+    let r;
+    try{ r = await fetch(u.toString(), { headers: H }); }
+    catch(e){ diag.calendars[i].error = 'network'; if (!firstError) firstError = 'network: ' + String((e && e.message) || e); continue; }
+    if (i === 0) diag.status = r.status;
+    if (!r.ok){
+      let body = '';
+      try{ body = await r.text(); }catch(e){}
+      const m = /"reason"\s*:\s*"([^"]+)"/.exec(body);
+      const msg = (/"message"\s*:\s*"([^"]+)"/.exec(body) || [])[1] || '';
+      diag.calendars[i].error = 'HTTP ' + r.status + (m ? ' ' + m[1] : '');
+      if (!firstError){ firstError = diag.calendars[i].error; diag.message = msg; diag.error = firstError; }
+      continue;
+    }
+    const j = await r.json();
+    const items = j.items || [];
+    diag.calendars[i].events = items.length;
+    diag.items += items.length;
+    for (const e of items){
+      if (!e || e.status === 'cancelled' || !e.start || !e.start.dateTime) continue;
+      diag.withStart++;
+      const title = String(e.summary || 'Class').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Class';
+      const k = title.toLowerCase();
+      const at = Date.parse(e.start.dateTime);
+      if (!isFinite(at)) continue;
+      const row = byName.get(k) || { id: 'c' + Math.abs(hash32(k)).toString(36), title, days: [], next: 0 };
+      const dk = dayKeyOf(at);
+      if (!row.days.includes(dk)) row.days.push(dk);
+      if (at >= Date.now() && (!row.next || at < row.next)) row.next = at;
+      byName.set(k, row);
+    }
   }
   const list = [...byName.values()].map(r => ({ ...r, days: r.days.sort() }));
   diag.classes = list.length;
-  diag.ok = true;
+  diag.ok = !firstError || diag.withStart > 0;
+  if (firstError && !diag.error) diag.error = firstError;
   return list;
 }
 function hash32(str){
