@@ -418,7 +418,27 @@
   .hbc{height:15px;border-radius:3.5px;background:color-mix(in srgb,var(--label) 11%,transparent)}
   .hbc.on{background:color-mix(in srgb,var(--c) 92%,var(--surface))}
   .hbbody{display:flex;align-items:flex-end;justify-content:flex-start;gap:18px}
-  .hbstats{display:flex;gap:14px;align-items:flex-end}
+  .hbstats{display:flex;gap:12px;align-items:flex-end}
+  /* the glass: water is the month, the surface is never a flat line */
+  .glcol{display:flex;flex-direction:column;align-items:center;gap:2px;flex:none}
+  .gl{display:block;width:46px;height:56px;overflow:visible}
+  .glbody{fill:none;stroke:color-mix(in srgb,var(--c) 40%,var(--label-2));stroke-width:1.7;stroke-linecap:round}
+  .glrim{fill:none;stroke:color-mix(in srgb,var(--c) 40%,var(--label-2));stroke-width:1.5}
+  .glliq{transition:transform .9s cubic-bezier(.3,.9,.3,1)}
+  .glwave{fill:color-mix(in srgb,var(--c) 80%,transparent);animation:glwave 2.6s linear infinite}
+  @keyframes glwave{from{transform:translateX(0)}to{transform:translateX(-12px)}}
+  .glpct{font-size:10.5px;font-weight:700;color:var(--label-2);letter-spacing:-.01em}
+  .glspill{fill:none;stroke:color-mix(in srgb,var(--c) 80%,transparent);stroke-width:1.5;stroke-linecap:round;stroke-dasharray:3 6;animation:glspill 1.6s linear infinite}
+  @keyframes glspill{from{stroke-dashoffset:0}to{stroke-dashoffset:-18}}
+  .gldrop{fill:color-mix(in srgb,var(--c) 80%,transparent);opacity:0}
+  .gldrop.d1{animation:gldrip 2.4s ease-in infinite}
+  .gldrop.d2{animation:gldrip 2.4s ease-in .8s infinite}
+  .gldrop.d3{animation:gldrip 2.4s ease-in 1.6s infinite}
+  @keyframes gldrip{0%{opacity:0;transform:translateY(-3px)}12%{opacity:1}65%{opacity:1;transform:translateY(9px)}100%{opacity:0;transform:translateY(15px)}}
+  @media (prefers-reduced-motion: reduce){
+    .glwave,.glspill,.gldrop{animation:none}
+    .glliq{transition:none}
+  }
   .hbstat{text-align:right;line-height:1.05;padding-bottom:1px}
   .hbstat b{font-size:15px;font-weight:800;color:var(--label);letter-spacing:-.01em}
   .hbstat span{display:block;font-size:10.5px;font-weight:600;color:var(--label-2);margin-top:3px}
@@ -1586,6 +1606,6 @@
 
 <script src="i18n.js?v=4"></script>
 <script src="notify.js?v=1"></script>
-<script type="module" src="app.v217.js"></script>
+<script type="module" src="app.v218.js"></script>
 </body>
 </html>
