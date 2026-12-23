@@ -30,6 +30,11 @@ const subs = [];
 const readySubs = [];
 
 export const ready = () => !!auth;
+/* the messaging module has to share this app instance: a second initializeApp()
+   with the default name throws duplicate-app */
+export const firebaseApp = () => app;
+export const firebaseCfg = () => CFG;
+export const firebaseDb = () => db;
 export const user = () => current;
 export const onUser = cb => { subs.push(cb); if (auth) cb(current); };
 /* fires once, when the auth layer has actually answered: a real user, or a real
