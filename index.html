@@ -734,7 +734,13 @@
   #bgBar .grow{flex:1}
   body.playeron .sheet .content{padding-top:calc(var(--vidh) + 72px)}
   /* a sheet's own header must stay above the card, so the card drops below it */
-  body.sheetopen #bgPlayer{top:calc(52px + env(safe-area-inset-top) + 8px)}
+  /* a sheet's own header pushes the full player down; the mini bar keeps its own
+     place at the bottom, otherwise it lands on top of the first row of the list */
+  body.sheetopen #bgPlayer:not(.mini){top:calc(52px + env(safe-area-inset-top) + 8px)}
+  /* the mini bar floats over the bottom of every screen: leave the room it takes,
+     so the end of a list is never underneath it */
+  body.baron .sheet .content{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+  body.baron #board{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
   /* before play the card shows the still thumbnail with our own play button on it */
   #playerPoster{position:absolute;inset:0;z-index:2;background:#0b0d12 center/cover no-repeat;
     display:flex;align-items:center;justify-content:center;border-radius:17px 17px 0 0}
