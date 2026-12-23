@@ -68,6 +68,24 @@ function shareFacts(){
    from the session timer because the flights already record the days. */
 const HAB_COLORS = ['#2f7cff', '#22a06b', '#e0483c', '#b06a00', '#8b5cf6', '#0a8f9c'];
 let HAB_PICK = HAB_COLORS[0];
+/* the icons he can put on a habit: solid one-piece marks, no outlines, so they
+   still read at 16px on a card */
+const HAB_ICONS = {
+  drop:  'M12 3.2c3.4 4.2 5.9 7.2 5.9 10A5.9 5.9 0 0 1 6.1 13.2c0-2.8 2.5-5.8 5.9-10z',
+  book:  'M4 4h6.6a3 3 0 0 1 3 3v13a3.4 3.4 0 0 0-3-1.6H4V4zm16 0h-6.6a3 3 0 0 0-3 3v13a3.4 3.4 0 0 1 3-1.6H20V4z',
+  gym:   'M3 9h2.2v6H3V9zm3.6-2h2.2v10H6.6V7zm8.2 0h2.2v10h-2.2V7zM19 9h2v6h-2V9zM9 10.9h6v2.2H9v-2.2z',
+  moon:  'M14.2 3a9.2 9.2 0 1 0 6.9 15.2A9.6 9.6 0 0 1 14.2 3z',
+  pen:   'M3 17.4 14.5 5.9l3.6 3.6L6.6 21H3v-3.6zM15.9 4.5 17.4 3l3.6 3.6-1.5 1.5-3.6-3.6z',
+  bolt:  'M13.4 2 4 14.2h5.7L8.7 22l9.3-12.4h-5.6L13.4 2z',
+  heart: 'M12 21.2S3.4 16.1 3.4 10.7A4.9 4.9 0 0 1 12 7.1a4.9 4.9 0 0 1 8.6 3.6c0 5.4-8.6 10.5-8.6 10.5z',
+  cup:   'M3.6 4.6h12.2v7.2a5 5 0 0 1-5 5H8.6a5 5 0 0 1-5-5V4.6zm13 1.2h2.2a2.4 2.4 0 0 1 0 4.8h-2.2V5.8zM3.6 19.2h12.2v2H3.6v-2z'
+};
+function habIconSVG(k){
+  const d = HAB_ICONS[k];
+  return d ? `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${d}"/></svg>` : '';
+}
+/* the habit editor sheet: menu, form, or the one delete question */
+let HAB_EDIT = null;
 function habList(){ return Array.isArray(S.habits) ? S.habits : []; }
 function studyDaySet(){
   const set = {};
@@ -78,8 +96,8 @@ function studyDaySet(){
   return set;
 }
 function habitRows(){
-  const rows = [{ id: '__study', name: 'Study', color: '#0aa3a3', auto: true, days: studyDaySet() }];
-  for (const h of habList()) rows.push({ id: h.id, name: h.name, color: h.color || HAB_COLORS[0], days: h.days || {} });
+  const rows = [{ id: '__study', name: 'Study', color: '#0aa3a3', icon: '', auto: true, days: studyDaySet() }];
+  for (const h of habList()) rows.push({ id: h.id, name: h.name, color: h.color || HAB_COLORS[0], icon: h.icon || '', days: h.days || {} });
   return rows;
 }
 /* A habit can be ticked by hand as well as by the timer. His own ticks live in
@@ -124,6 +142,47 @@ function habTick(){
   let done = 0;
   for (const r of habitRows()) for (let d = 1; d <= today; d++) if (habOn(r, dayKey(new Date(y, m, d)))) done++;
   return done;
+}
+const habEsc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+/* The habit editor: the per-card menu, the add/edit form, and the one delete
+   question. One sheet, three states, so the delete confirm sits where the menu
+   was and nothing new opens on top of the board. */
+function habitEditHTML(){
+  const e = HAB_EDIT || { mode: 'new', name: '', icon: '', color: HAB_PICK };
+  const row = e.id ? habitRows().find(x => x.id === e.id) : null;
+  const nm = row ? row.name : (e.name || '');
+  const colour = e.color || HAB_COLORS[0];
+  const mark = `<span class="hbicon" style="--c:${colour}">${row && row.icon ? habIconSVG(row.icon) : '<i class="hbmark"></i>'}</span>`;
+
+  if (e.mode === 'menu'){
+    return `<div class="hmname">${mark}<b>${habEsc(nm)}</b></div>
+      ${e.id === '__study'
+        ? `<p class="hdelnote">Study ticks itself from your flights, so it cannot be deleted or renamed. Every other habit on the board you can rename, recolour or remove.</p>`
+        : `<button class="hmenurow" data-act="habedit"><b>Edit habit</b><span>Name, icon and colour</span></button>
+           <button class="hmenurow danger" data-act="habdelask"><b>Delete habit</b><span>Its day history goes too</span></button>`}`;
+  }
+  if (e.mode === 'delete'){
+    return `<p class="hdelnote">Delete <b>${habEsc(nm)}</b>? Its grid of days goes with it, and there is no undo.</p>
+      <div class="hrow2"><button class="btn ghost" data-act="habback">Keep it</button>
+      <button class="btn danger" data-act="habdel">Delete</button></div>`;
+  }
+  const isNew = e.mode === 'new';
+  return `<div class="sec">Name</div>
+    <input id="habEditName" class="hin" type="text" maxlength="24" value="${habEsc(e.name)}" placeholder="Name it" autocomplete="off">
+    <div class="sec">Icon <em>optional</em></div>
+    <div class="hicons">
+      <button class="hic none${e.icon ? '' : ' on'}" data-act="habpicki" data-i="">none</button>
+      ${Object.keys(HAB_ICONS).map(k => `<button class="hic${e.icon === k ? ' on' : ''}" data-act="habpicki" data-i="${k}" style="color:${colour}" aria-label="${k}">${habIconSVG(k)}</button>`).join('')}
+    </div>
+    <div class="sec">Colour</div>
+    <div class="hswatches">${HAB_COLORS.map(c => `<button class="hsw${c === colour ? ' on' : ''}" data-act="habpickc" data-c="${c}" style="background:${c}" aria-label="Colour"></button>`).join('')}</div>
+    <button class="btn primary block" data-act="habsave" style="margin-top:18px">${isNew ? 'Add habit' : 'Save changes'}</button>
+    ${isNew ? '' : '<button class="hmenurow danger" data-act="habdelask"><b>Delete habit</b></button>'}`;
+}
+function wireHabit(){
+  const box = $('habEditName');
+  if (!box) return;
+  box.addEventListener('input', () => { if (HAB_EDIT) HAB_EDIT.name = box.value; });
 }
 function habitsHTML(){
   const { y, m, dim, today } = habMonth();
@@ -1857,6 +1916,8 @@ function openSheet(kind){
   if (kind === 'listen')    sheetTitle.textContent = 'Listen';
   if (kind === 'share')     sheetTitle.textContent = 'Share your journey';
   if (kind === 'habits')    sheetTitle.textContent = 'Habits';
+  if (kind === 'habit')     sheetTitle.textContent = !HAB_EDIT || HAB_EDIT.mode === 'new' ? 'New habit'
+    : HAB_EDIT.mode === 'edit' ? 'Edit habit' : HAB_EDIT.mode === 'delete' ? 'Delete habit' : (HAB_EDIT.name || 'Habit');
   if (kind === 'player')    sheetTitle.textContent = '';
   sheet.dataset.kind = kind;
   const doneBtn = document.getElementById('sheetDone');
@@ -1878,6 +1939,7 @@ function openSheet(kind){
     : kind === 'profile' ? profileHTML()
     : kind === 'account' ? accountHTML()
     : kind === 'habits' ? habitsHTML()
+    : kind === 'habit' ? habitEditHTML()
     : kind === 'share' ? shareHTML()
     : kind === 'player' ? playerHTML()
     : kind === 'listen' ? listenHTML()
@@ -1889,6 +1951,7 @@ function openSheet(kind){
   const keepScroll = (prevKind === kind) ? sheetContent.scrollTop : 0;
   sheetContent.innerHTML = (skipTitle ? '' : `<h1 class="ltitle">${sheetTitle.textContent}</h1>`) + body;
   if (kind === 'account') setTimeout(wireAccount, 0);
+  if (kind === 'habit') setTimeout(wireHabit, 0);
   if (kind === 'share' && !SHARE_URL){
     buildShare().then(() => { if (sheet.dataset.kind === 'share') openSheet('share'); });
   }
@@ -2617,7 +2680,7 @@ function progressHTML(){
   const deltaTxt = mc.delta === null
     ? (mc.a > 0 ? 'first month of study' : 'nothing logged yet')
     : (mc.delta >= 0 ? '+' + mc.delta.toFixed(0) + '% vs last month' : mc.delta.toFixed(0) + '% vs last month');
-  const monthCard = `<div class="monthcard">
+  const monthCard = `<div class="monthbcard">
       <div class="mc-row mc-head"><span></span><span>hours</span><span>countries</span></div>
       <div class="mc-row"><span>This month</span><b>${hrsA.toFixed(1)}</b><b>${mc.ca}</b></div>
       <div class="mc-row"><span>Last month</span><b>${hrsB.toFixed(1)}</b><b>${mc.cb}</b></div>
@@ -2972,7 +3035,29 @@ function boardHTML(){
   const glasses = Array.from({ length: WATER_GOAL }, (_, i) => `<i class="glass${i < water ? ' on' : ''}"></i>`).join('');
   const now = new Date();
   return `
-  <div class="bhead"><h1>Your board</h1><p>${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p></div>
+  <div class="bhead"><h1>Your board</h1></div>
+  <div class="bcard bhabits">
+    <div class="bsub">Today's habits</div>
+    <div class="hbcards">${habitsToday.length ? habitsToday.map(r => {
+        const cells = [];
+        for (let i = 34; i >= 0; i--){
+          const t = new Date(); t.setDate(t.getDate() - i);
+          cells.push(`<i class="hbc${habOn(r, dayKey(t)) ? ' on' : ''}"></i>`);
+        }
+        return `<div class="hbcard" style="--c:${r.color}">
+          <div class="hbtop">
+            <span class="hbicon" aria-hidden="true">${r.icon ? habIconSVG(r.icon) : '<i class="hbmark"></i>'}</span>
+            <span class="hbname">${habEsc(r.name)}${r.src ? ` <em>${r.src}</em>` : ''}</span>
+            <button class="hbmenu" data-act="habmenu" data-h="${r.id}" aria-label="Options for ${habEsc(r.name)}">&#8943;</button>
+            <button class="hbcheck${r.on ? ' on' : ''}" data-act="btick" data-h="${r.id}" data-d="${todayK}" aria-label="Check ${habEsc(r.name)} for today" aria-pressed="${r.on ? 'true' : 'false'}"></button>
+          </div>
+          <div class="hbbody"><div class="hbgrid">${cells.join('')}</div>
+            <div class="hbstat"><b>${r.streak ? r.streak + 'd' : '—'}</b><span>streak</span></div></div>
+        </div>`;
+      }).join('') : ''}<button class="hbadd" data-act="habnew" aria-label="Add a habit">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>Add habit</span></button></div>
+  </div>
+  <p class="bdate">${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
   <div class="bgrid">
     <div class="bcard bring-card"><div class="bsub">Best streak</div>${ring(st.best / 30, st.best, st.best === 1 ? 'day' : 'days', '#0aa3a3')}
       <div class="bfoot">${st.days} running now</div></div>
@@ -2980,12 +3065,6 @@ function boardHTML(){
       <div class="bstat"><b>${landed}</b><span>countries landed</span></div>
       <div class="bstat"><b>${hrsOf(weekMs).toFixed(1)}</b><span>hours this week</span></div>
     </div>
-    <div class="bcard"><div class="bsub">Today's habits</div>
-      ${habitsToday.length ? `<div class="btoday">${habitsToday.map(r => `<div class="brow">
-        <button class="bdot${r.on ? ' on' : ''}" data-act="btick" data-h="${r.id}" data-d="${todayK}" style="--c:${r.color}" aria-label="Check ${r.name} for today" aria-pressed="${r.on ? 'true' : 'false'}"></button>
-        <span class="bname">${r.name}${r.src ? ` <em>${r.src}</em>` : ''}</span>
-        <span class="bstreak">${r.streak ? r.streak + 'd' : '-'}</span></div>`).join('')}</div>`
-      : `<div class="bempty">No habits yet. Add them in Habits.</div>`}</div>
     <div class="bcard byear bstudy"><div class="bsub">Study time</div>
       <div class="bstudytop">
         <div class="bstudying">${ring(hours / 40, hours.toFixed(1), 'hours total', 'var(--accent)')}</div>
@@ -4604,6 +4683,40 @@ document.addEventListener('click', e => {
       return;
     }
     if (a === 'habcolor'){ HAB_PICK = actEl.dataset.c || HAB_COLORS[0]; openSheet('habits'); return; }
+    if (a === 'habnew'){ HAB_EDIT = { mode: 'new', name: '', icon: '', color: HAB_PICK }; openSheet('habit'); return; }
+    if (a === 'habmenu'){
+      const r = habitRows().find(x => x.id === actEl.dataset.h);
+      if (!r) return;
+      HAB_EDIT = { mode: 'menu', id: r.id, name: r.name, icon: r.icon || '', color: r.color };
+      openSheet('habit'); return;
+    }
+    if (a === 'habedit'){
+      const h = habList().find(x => x.id === (HAB_EDIT && HAB_EDIT.id));
+      if (!h) return;
+      HAB_EDIT = { mode: 'edit', id: h.id, name: h.name, icon: h.icon || '', color: h.color || HAB_COLORS[0] };
+      openSheet('habit'); return;
+    }
+    if (a === 'habpickc'){ if (HAB_EDIT){ HAB_EDIT.color = actEl.dataset.c || HAB_EDIT.color; openSheet('habit'); } return; }
+    if (a === 'habpicki'){ if (HAB_EDIT){ HAB_EDIT.icon = actEl.dataset.i || ''; openSheet('habit'); } return; }
+    if (a === 'habback'){ if (HAB_EDIT){ HAB_EDIT.mode = 'menu'; openSheet('habit'); } return; }
+    if (a === 'habdelask'){ if (HAB_EDIT && HAB_EDIT.id !== '__study'){ HAB_EDIT.mode = 'delete'; openSheet('habit'); } return; }
+    if (a === 'habsave'){
+      if (!HAB_EDIT) return;
+      const nm = String(HAB_EDIT.name || '').trim();
+      if (!nm){ toast('Give the habit a name'); return; }
+      if (HAB_EDIT.mode === 'edit'){
+        const h = habList().find(x => x.id === HAB_EDIT.id);
+        if (h){ h.name = nm; h.color = HAB_EDIT.color; h.icon = HAB_EDIT.icon; }
+      } else {
+        S.habits = habList().concat([{ id: 'h' + Date.now().toString(36), name: nm, color: HAB_EDIT.color, icon: HAB_EDIT.icon, days: {} }]);
+      }
+      save(); HAB_EDIT = null; closeSheet(); renderBoard(); return;
+    }
+    if (a === 'habdel'){
+      if (!HAB_EDIT || HAB_EDIT.id === '__study') return;
+      S.habits = habList().filter(x => x.id !== HAB_EDIT.id);
+      save(); HAB_EDIT = null; closeSheet(); renderBoard(); return;
+    }
     if (a === 'habadd'){
       const box = $('habName');
       const nm = box ? box.value.trim() : '';

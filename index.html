@@ -380,6 +380,51 @@
 
   .board{position:fixed;inset:0;z-index:10;overflow-y:auto;-webkit-overflow-scrolling:touch;
          background:var(--page);padding:calc(env(safe-area-inset-top) + 58px) 12px calc(env(safe-area-inset-bottom) + 28px)}
+  .bhabits{margin:10px 0 0}
+  .bdate{margin:12px 2px 14px;font-size:13.5px;font-weight:600;color:var(--label-2)}
+  .hbcards{display:grid;grid-template-columns:1fr;gap:8px;margin-top:6px}
+  .hbcard{--c:var(--accent);border-radius:16px;padding:12px 13px 11px;
+    background:linear-gradient(158deg,color-mix(in srgb,var(--c) 17%,var(--surface)) 0%,color-mix(in srgb,var(--c) 6%,var(--surface)) 100%);
+    box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--c) 26%,var(--line))}
+  .hbtop{display:flex;align-items:center;gap:8px}
+  .hbmark{width:16px;height:16px;border-radius:5px;flex:none;background:color-mix(in srgb,var(--c) 62%,var(--surface))}
+  .hbname{flex:1;min-width:0;font-size:14px;font-weight:800;letter-spacing:-.01em;color:var(--label)}
+  .hbname em{font-style:normal;font-weight:600;font-size:11px;color:var(--label-2);margin-left:6px}
+  .hbcheck{width:21px;height:21px;border-radius:50%;flex:none;padding:0;background:transparent;
+    border:1.6px solid color-mix(in srgb,var(--c) 45%,var(--label-2))}
+  .hbcheck.on{background:color-mix(in srgb,var(--c) 88%,var(--surface));border-color:transparent}
+  .hbgrid{display:grid;grid-template-columns:repeat(7,15px);gap:4px;justify-content:start;margin-top:11px}
+  .hbc{height:15px;border-radius:3.5px;background:color-mix(in srgb,var(--label) 11%,transparent)}
+  .hbc.on{background:color-mix(in srgb,var(--c) 92%,var(--surface))}
+  .hbbody{display:flex;align-items:flex-end;justify-content:flex-start;gap:18px}
+  .hbstat{text-align:right;line-height:1.05;padding-bottom:1px}
+  .hbstat b{font-size:15px;font-weight:800;color:var(--label);letter-spacing:-.01em}
+  .hbstat span{display:block;font-size:10.5px;font-weight:600;color:var(--label-2);margin-top:3px}
+  .hbicon{width:18px;height:18px;flex:none;display:grid;place-items:center;color:color-mix(in srgb,var(--c) 78%,var(--label))}
+  .hbicon svg{width:17px;height:17px;display:block}
+  .hbicon i{width:15px;height:15px;border-radius:5px;background:color-mix(in srgb,var(--c) 62%,var(--surface))}
+  .hbmenu{width:26px;height:26px;flex:none;padding:0;border:0;background:transparent;color:var(--label-2);font-size:17px;line-height:1;font-weight:800}
+  .hbadd{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;border-radius:16px;
+    border:1.5px dashed color-mix(in srgb,var(--label) 20%,transparent);background:transparent;color:var(--label-2);font-size:13px;font-weight:700}
+  .hbadd svg{width:16px;height:16px}
+  .hmname{display:flex;align-items:center;gap:9px;padding:2px 0 14px}
+  .hmname b{font-size:16px;font-weight:800;color:var(--label)}
+  .hmenurow{display:block;width:100%;text-align:left;padding:14px 2px;border:0;border-top:.5px solid var(--sep);background:transparent;color:var(--label)}
+  .hmenurow b{display:block;font-size:14.5px;font-weight:700}
+  .hmenurow span{display:block;margin-top:3px;font-size:12px;color:var(--label-2)}
+  .hmenurow.danger b{color:#e0483c}
+  .hdelnote{margin:0 0 14px;font-size:13.5px;line-height:1.5;color:var(--label-2)}
+  .hdelnote b{color:var(--label)}
+  .hrow2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .hicons{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 4px}
+  .hic{width:42px;height:42px;border-radius:12px;border:.5px solid var(--line);background:var(--fill-1);display:grid;place-items:center;color:var(--label);padding:0}
+  .hic svg{width:19px;height:19px}
+  .hic.none{font-size:11px;color:var(--label-2)}
+  .hic.on{box-shadow:inset 0 0 0 2px var(--accent);border-color:transparent}
+  .hin{width:100%;padding:13px 14px;border-radius:14px;border:.5px solid var(--line);background:var(--fill-1);color:var(--label);font-size:15px;font-weight:600;font-family:inherit}
+  .hin:focus{outline:none;border-color:var(--accent)}
+  .btn.danger{background:#e0483c;color:#fff}
+  .hsw.on{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--accent)}
   .bhead{padding:6px 4px 12px}
   .bhead h1{margin:0;font-size:26px;font-weight:800;letter-spacing:-.03em;color:var(--label)}
   .bhead p{margin:3px 0 0;font-size:12.5px;color:var(--label-3)}
@@ -1100,6 +1145,15 @@
   }
 
   /* ---------- desktop: globe left, chrome beside it ---------- */
+  /* tablets get two cards across instead of one stretched phone column */
+  @media (min-width:640px){
+    .hbcards{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+  }
+  /* wide screens: the add control becomes a card at the end of the row */
+  @media (min-width:1000px){
+    .hbcards{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+    .hbadd{grid-column:auto;min-height:0}
+  }
   @media (min-width:900px){
     #globe{width:calc(100% - 420px)}
     .vignette{background:radial-gradient(60% 70% at 32% 45%, transparent 40%, rgba(0,0,0,.55) 100%)}
@@ -1119,6 +1173,9 @@
     /* the scoreboard spreads into columns like the reference, in our own colours */
     .board{padding:calc(env(safe-area-inset-top) + 72px) max(24px, calc((100% - 1180px) / 2)) 44px}
     .bgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+    .hbgrid{grid-template-columns:repeat(7,17px)}
+    .hbc{height:17px}
+    .hbbody{justify-content:space-between}
     .bhead h1{font-size:30px}
     .bwide{grid-column:span 4}
     .byear{grid-column:span 4}
@@ -1418,6 +1475,6 @@
 </div>
 
 
-<script type="module" src="app.js?v=177"></script>
+<script type="module" src="app.js?v=178"></script>
 </body>
 </html>
