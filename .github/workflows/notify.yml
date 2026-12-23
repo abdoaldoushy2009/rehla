@@ -1,0 +1,43 @@
+# Rehla notifications.
+#
+# Two jobs, both of them reasons to come back rather than noise:
+#   1. a streak warning in the evening, when today has no study in it yet;
+#   2. a class reminder about half an hour before a class in his calendar.
+#
+# Nothing here costs money: Firebase Cloud Messaging is free and this runs on
+# GitHub's scheduled runners. There is no server of ours.
+#
+# READ THIS LATER: GitHub turns a scheduled workflow off after 60 days with no
+# commit in the repository, and sends the owner a mail when it does. Any commit
+# switches it back on. If notifications stop without reason, check the Actions
+# tab first.
+#
+# GitHub's scheduler is not exact: it runs on a minimum of 5 minutes and is
+# routinely 5 to 20 minutes late under load, and can skip a run. That is why the
+# class reminder is worded as approximate and fires ~30 minutes before, not 5.
+
+name: notify
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: install firebase-admin
+        run: npm install firebase-admin@12 --no-save --no-audit --no-fund
+      - name: send what is due
+        env:
+          FCM_SERVICE_ACCOUNT: ${{ secrets.FCM_SERVICE_ACCOUNT }}
+        run: node scripts/notify.mjs
