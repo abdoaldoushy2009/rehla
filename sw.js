@@ -3,7 +3,7 @@
    deletes the old one. The HTML and the app bundle go to the network first, so
    an update is picked up as soon as there is a connection; everything else
    (icons, world geometry, the three.js build) is served from the cache. */
-const BUILD = 'v225';
+const BUILD = 'v226';
 const CACHE = 'rehla-' + BUILD;
 const SHELL = ['./', './index.html', './app.v224.js', './i18n.js?v=5', './auth.js?v=8', './world.js',
                './three.module.min.js', './manifest.webmanifest', './icon-192.png',
