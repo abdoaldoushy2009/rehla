@@ -82,6 +82,30 @@ function habitRows(){
   for (const h of habList()) rows.push({ id: h.id, name: h.name, color: h.color || HAB_COLORS[0], days: h.days || {} });
   return rows;
 }
+/* A habit can be ticked by hand as well as by the timer. His own ticks live in
+   their own map for Study, so an AUTO update can never wipe them or count twice. */
+function studyManual(){
+  if (!S.studyManual || typeof S.studyManual !== 'object') S.studyManual = {};
+  return S.studyManual;
+}
+function habOn(r, k){ return r.auto ? !!(r.days[k] || studyManual()[k]) : !!r.days[k]; }
+function habToggleRow(id, k){
+  if (id === '__study'){
+    const m = studyManual();
+    if (m[k]) delete m[k]; else m[k] = 1;
+  } else {
+    const h = habList().find(x => x.id === id);
+    if (!h) return;
+    h.days = h.days || {};
+    if (h.days[k]) delete h.days[k]; else h.days[k] = 1;
+  }
+  save();
+}
+function habSource(r, k){
+  if (!r.auto) return '';
+  if (r.days[k]) return 'auto';
+  return studyManual()[k] ? 'you' : 'auto';
+}
 function habMonth(){
   const now = new Date();
   return { y: now.getFullYear(), m: now.getMonth(), dim: new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), today: now.getDate() };
@@ -91,14 +115,14 @@ function habOverall(){
   const rows = habitRows();
   let cells = 0, done = 0;
   for (const r of rows) for (let d = 1; d <= today; d++){
-    cells++; if (r.days[dayKey(new Date(y, m, d))]) done++;
+    cells++; if (habOn(r, dayKey(new Date(y, m, d)))) done++;
   }
   return cells ? Math.round(done / cells * 100) : 0;
 }
 function habTick(){
   const { y, m, today } = habMonth();
   let done = 0;
-  for (const r of habitRows()) for (let d = 1; d <= today; d++) if (r.days[dayKey(new Date(y, m, d))]) done++;
+  for (const r of habitRows()) for (let d = 1; d <= today; d++) if (habOn(r, dayKey(new Date(y, m, d)))) done++;
   return done;
 }
 function habitsHTML(){
@@ -112,6 +136,16 @@ function habitsHTML(){
       <div><b>${rows.length}</b><span>${rows.length === 1 ? 'habit' : 'habits'}</span></div>
       <div><b>${habTick()}</b><span>ticks</span></div>
     </div>`;
+
+  /* today, one tap each: the same check as the board, in the same place */
+  const todayList = `<div class="htoday">${rows.map(r => {
+    const k = dayKey(new Date(y, m, today));
+    const on = habOn(r, k);
+    const src = habSource(r, k);
+    return `<button class="htick${on ? ' on' : ''}" data-act="hbtick" data-h="${r.id}" data-d="${k}"
+      style="--c:${r.color}" aria-pressed="${on ? 'true' : 'false'}">
+      <i class="htk"></i><span class="htt">${r.name}</span>${src ? `<em>${src}</em>` : ''}</button>`;
+  }).join('')}</div>`;
 
   const nums = Array.from({ length: dim }, (_, i) => i + 1);
   const headRow = `<div class="hrow hhead"><div class="hline"><div class="hname"></div></div>
@@ -161,7 +195,7 @@ function habitsHTML(){
       <button class="btn primary" data-act="habadd">Add</button></div>
     <div class="hswatches">${HAB_COLORS.map(c => `<button class="hsw${c === HAB_PICK ? ' on' : ''}" data-act="habcolor" data-c="${c}" style="background:${c}" aria-label="Colour"></button>`).join('')}</div>`;
 
-  return `${head}
+  return `${head}${todayList}
     <div class="sec">${monthName}</div>
     <div class="hscroll"><div class="hgrid" style="--hd:${dim}">${headRow}${body}</div></div>
     <div class="sec">This year</div>
@@ -1655,15 +1689,17 @@ const sheet = $('sheet'), sheetTitle = $('sheetTitle'), sheetContent = $('sheetC
 /* The player is shown wherever the person is looking: the Listen screen, or the
    flight screen when he has asked for the song there. Anywhere else it is not
    playing at all, because YouTube's terms do not allow a hidden player. */
-function playerShouldShow(){
-  if (!NOW || NOW.kind === 'audio') return false;
-  /* nothing is drawn until he presses play: no empty player rectangle sitting
-     on the page, and nothing playing out of a player that is not on screen */
-  /* the card belongs to Listen and nowhere else: it does not float over the
-     globe, the timer or another sheet, and no other screen pays for its space */
-  return sheet.classList.contains('open') && sheet.dataset.kind === 'listen'
-    && !document.body.classList.contains('gated');
+/* One real player, two sizes. In Listen it is the full card; anywhere else,
+   while something is playing, it shrinks into the corner. The element is never
+   moved in the DOM or reloaded, so the video keeps playing as it changes size. */
+function playerMode(){
+  if (!NOW || NOW.kind === 'audio') return 'off';
+  if (document.body.classList.contains('gated')) return 'off';
+  const inListen = sheet.classList.contains('open') && sheet.dataset.kind === 'listen';
+  if (inListen) return 'full';
+  return PLAY.playing ? 'mini' : 'off';
 }
+function playerShouldShow(){ return playerMode() !== 'off'; }
 function syncPlayerChrome(){
   const box = document.getElementById('bgPlayer');
   if (!box) return;
@@ -1688,8 +1724,11 @@ function syncPlayerChrome(){
     try{ playerCmd('pauseVideo'); }catch(e){}
     PLAY.playing = false;
   }
+  const mode = playerMode();
   box.classList.toggle('on', on);
-  document.body.classList.toggle('playeron', on);
+  box.classList.toggle('full', mode === 'full');
+  box.classList.toggle('mini', mode === 'mini');
+  document.body.classList.toggle('playeron', mode === 'full');
   box.setAttribute('aria-hidden', on ? 'false' : 'true');
 }
 function closeSheet(){
@@ -1700,6 +1739,7 @@ function closeSheet(){
 }
 function openSheet(kind){
   if (focusLocked()){ toast('Focus mode — stop the flight to leave'); return; }
+  const prevKind = sheet.dataset.kind;
   if (kind === 'countries') sheetTitle.textContent = 'All countries';
   if (kind === 'passport')  sheetTitle.textContent = 'Passport';
   if (kind === 'progress')  sheetTitle.textContent = 'Progress';
@@ -1744,6 +1784,7 @@ function openSheet(kind){
      title that takes its place once the page is scrolled */
   /* with a video loaded, Listen starts with the track itself, right under the card */
   const skipTitle = kind === 'listen' && NOW;
+  const keepScroll = (prevKind === kind) ? sheetContent.scrollTop : 0;
   sheetContent.innerHTML = (skipTitle ? '' : `<h1 class="ltitle">${sheetTitle.textContent}</h1>`) + body;
   if (kind === 'account') setTimeout(wireAccount, 0);
   if (kind === 'share' && !SHARE_URL){
@@ -1775,7 +1816,7 @@ function openSheet(kind){
   sheetContent.onscroll = () => sheet.classList.toggle('scrolled', sheetContent.scrollTop > 26);
   sheet.classList.add('open');
   document.body.classList.add('sheetopen');
-  sheetContent.scrollTop = 0;
+  sheetContent.scrollTop = keepScroll;
   if (kind === 'profile') wireProfilePhoto();
   if (kind === 'journey'){
     /* put the current stop in the middle of the sheet, with room above and below */
@@ -2665,6 +2706,36 @@ function habStreak(r){
   }
   return n;
 }
+/* This year, as bars: height is the day's study time. A square-root scale, so a
+   normal day is still a visible bar next to his best one. */
+function yearBars(){
+  const days = 30;
+  const per = {};
+  for (const x of (S.sessions || [])){
+    if ((x.ms || 0) < 60000) continue;
+    const k = dayKey(new Date(x.t));
+    per[k] = (per[k] || 0) + x.ms;
+  }
+  const list = [];
+  const now = new Date();
+  for (let i = days - 1; i >= 0; i--){
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+    list.push({ d, k: dayKey(d), ms: per[dayKey(d)] || 0 });
+  }
+  const max = Math.max.apply(null, list.map(x => x.ms).concat([1]));
+  const bars = list.map(x => {
+    const h = x.ms ? Math.max(6, Math.round(Math.sqrt(x.ms / max) * 100)) : 3;
+    return `<i class="ybar${x.ms ? ' on' : ''}" style="height:${h}%" title="${x.d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}${x.ms ? ' · ' + hrsOf(x.ms).toFixed(1) + 'h' : ' · nothing'}"></i>`;
+  }).join('');
+  /* month labels under the bars, only where the month changes */
+  let last = '';
+  const labels = list.map(x => {
+    const m = x.d.toLocaleDateString('en-GB', { month: 'short' });
+    if (m !== last){ last = m; return `<i>${m}</i>`; }
+    return '<i></i>';
+  }).join('');
+  return `<div class="ybars">${bars}</div><div class="ylabels">${labels}</div>`;
+}
 function boardHeat(rows){
   const now = new Date(), y = now.getFullYear(), total = rows.length || 1;
   const dec31 = new Date(y, 11, 31);
@@ -2713,12 +2784,12 @@ function boardHTML(){
   const weekBoard = wk.map((d, i) => `<div class="wcol${d.k === todayK ? ' now' : ''}">
       <div class="wday">${DAYS[i]}<i>${d.d.getDate()}</i></div>
       ${d.items.slice(0, 4).map(x => { const c = byId.get(x.id);
-        return `<div class="wcard"><b>${c ? (c.en || c.id) : x.id}</b><span>${Math.round((x.ms || 0) / 60000)}m${x.sub ? ' · ' + x.sub : ''}</span></div>`; }).join('')}
+        return `<div class="wcard"><b>${c ? (c.en || c.id) : (x.id || 'Study')}</b><span>${Math.round((x.ms || 0) / 60000)}m${x.sub ? ' · ' + x.sub : ''}</span></div>`; }).join('')}
       ${d.items.length > 4 ? `<div class="wmore">+${d.items.length - 4} more</div>` : ''}
       ${!d.items.length ? '<div class="wempty">-</div>' : ''}</div>`).join('');
   const bestDay = wk.reduce((a, b) => (b.ms > a.ms ? b : a), wk[0]);
   const longest = (S.sessions || []).reduce((a, b) => Math.max(a, b.ms || 0), 0);
-  const habitsToday = rows.map(r => ({ ...r, on: !!r.days[todayK], streak: habStreak(r) }));
+  const habitsToday = rows.map(r => ({ ...r, on: habOn(r, todayK), src: habSource(r, todayK), streak: habStreak(r) }));
   const glasses = Array.from({ length: WATER_GOAL }, (_, i) => `<i class="glass${i < water ? ' on' : ''}"></i>`).join('');
   const now = new Date();
   return `
@@ -2734,12 +2805,12 @@ function boardHTML(){
     </div>
     <div class="bcard"><div class="bsub">Today's habits</div>
       ${habitsToday.length ? `<div class="btoday">${habitsToday.map(r => `<div class="brow">
-        <button class="bdot${r.on ? ' on' : ''}" ${r.auto ? 'disabled' : `data-act="btick" data-h="${r.id}" data-d="${todayK}"`} style="--c:${r.color}" aria-label="${r.name}"></button>
-        <span class="bname">${r.name}${r.auto ? ' <em>auto</em>' : ''}</span>
+        <button class="bdot${r.on ? ' on' : ''}" data-act="btick" data-h="${r.id}" data-d="${todayK}" style="--c:${r.color}" aria-label="Check ${r.name} for today" aria-pressed="${r.on ? 'true' : 'false'}"></button>
+        <span class="bname">${r.name}${r.src ? ` <em>${r.src}</em>` : ''}</span>
         <span class="bstreak">${r.streak ? r.streak + 'd' : '-'}</span></div>`).join('')}</div>`
       : `<div class="bempty">No habits yet. Add them in Habits.</div>`}</div>
-    <div class="bcard byear"><div class="bsub">This year</div>${boardHeat(rows)}
-      <div class="bfoot">Deeper means more of your habits ticked that day.</div></div>
+    <div class="bcard byear"><div class="bsub">This year</div>${yearBars()}
+      <div class="bfoot">Each bar is a day of study. Taller means more hours.</div></div>
     <div class="bcard bwide"><div class="bsub">This week</div><div class="wboard">${weekBoard}</div></div>
     <div class="bcard"><div class="bsub">The week in numbers</div><div class="bnums">
       <div><b>${wk.reduce((a, b) => a + b.items.length, 0)}</b><span>sessions</span></div>
@@ -3232,6 +3303,10 @@ function paintBgBar(){
      sit over the card. The player itself is untouched and appears on play. */
   const box2 = document.getElementById('bgPlayer');
   if (box2) box2.classList.toggle('idle', !PLAY.playing);
+  const mt = document.querySelector('.minictl [data-act="ptoggle"]');
+  if (mt) mt.innerHTML = PLAY.playing
+    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1.4" fill="currentColor"/><rect x="14" y="4.5" width="4" height="15" rx="1.4" fill="currentColor"/></svg>'
+    : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.8v14.4L19 12z" fill="currentColor"/></svg>';
   const st2 = document.getElementById('bgStart');
   if (st2) st2.innerHTML = PLAY.playing
     ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1.4" fill="currentColor"/><rect x="14" y="4.5" width="4" height="15" rx="1.4" fill="currentColor"/></svg>'
@@ -4322,12 +4397,8 @@ document.addEventListener('click', e => {
       return;
     }
     if (a === 'btick'){
-      const id = actEl.dataset.h, k = actEl.dataset.d;
-      const h = habList().find(x => x.id === id);
-      if (!h) return;
-      h.days = h.days || {};
-      if (h.days[k]) delete h.days[k]; else h.days[k] = 1;
-      save(); renderBoard(); return;
+      habToggleRow(actEl.dataset.h, actEl.dataset.d);
+      renderBoard(); return;
     }
     if (a === 'wateradd' || a === 'watersub'){
       const k = dayKey();
@@ -4337,14 +4408,8 @@ document.addEventListener('click', e => {
       save(); renderBoard(); return;
     }
     if (a === 'hbtick'){
-      const id = actEl.dataset.h, k = actEl.dataset.d;
-      const list = habList(); const h = list.find(x => x.id === id);
-      if (!h) return;
-      h.days = h.days || {};
-      if (h.days[k]) delete h.days[k]; else h.days[k] = 1;
-      save();
-      const keep = sheetContent.scrollTop;
-      openSheet('habits'); sheetContent.scrollTop = keep;
+      habToggleRow(actEl.dataset.h, actEl.dataset.d);
+      openSheet('habits');
       return;
     }
     if (a === 'habrm'){
@@ -4379,6 +4444,7 @@ document.addEventListener('click', e => {
     if (a === 'pspeed'){ const o = PLAYOPTS(); const opts = [1, 1.25, 1.5, 0.75, 2];
       const i = opts.indexOf(o.speed); o.speed = opts[(i + 1) % opts.length]; save(); applySpeed(); paintBgBar(); paintPlayer(); refreshPlayerUI(); return; }
     if (a === 'pmute'){ const o = PLAYOPTS(); o.muted = !o.muted; save(); applyMute(); paintBgBar(); paintPlayer(); refreshPlayerUI(); return; }
+    if (a === 'pclose'){ stopNow(); syncPlayerChrome(); return; }
     if (a === 'playeropen'){ if (!(sheet.classList.contains('open') && sheet.dataset.kind === 'listen')) openSheet('listen'); return; }
     if (a === 'pnext' || a === 'pprev'){
       nextTrack(a === 'pnext' ? 1 : -1);
