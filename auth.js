@@ -330,3 +330,41 @@ export async function readVisits(){
     return snap.exists() ? Number(snap.data().n || 0) : 0;
   }catch(e){ return 0; }
 }
+
+/* ---- invite link and leaderboard ----
+   An invite is a plain link with the inviter's uid in it. When the invited
+   person signs in for the first time, two things are written: invitedBy on
+   their own record, and a counter on the inviter's. Nothing else about the
+   invited person is copied to the inviter.
+
+   The leaderboard reads the records people already publish when they save
+   (name, photo, level, hours, best streak). It reads them by uid, so it can
+   only ever show the people the caller already knows: himself and his friends.
+   Showing strangers needs a separate, deliberate decision, because it means
+   their names and study hours become visible to everyone using the app. */
+export async function setInvitedBy(uid, refUid){
+  init();
+  if (!uid || !refUid || uid === refUid) return false;
+  await setDoc(doc(db, 'people', uid), { invitedBy: refUid }, { merge: true });
+  await setDoc(doc(db, 'people', refUid), { invited: increment(1) }, { merge: true });
+  return true;
+}
+
+export async function leaderboard(uid, friendUids){
+  init();
+  const ids = [uid].concat((friendUids || []).filter(x => x && x !== uid)).filter(Boolean).slice(0, 31);
+  const out = [];
+  for (const id of ids){
+    try{
+      const snap = await getDoc(doc(db, 'people', id));
+      if (snap.exists()){
+        const d = snap.data();
+        out.push({ uid: id, name: d.name || '', photo: d.photo || '', level: d.level || 1,
+                   hours: d.hours || 0, bestStreak: d.bestStreak || 0, me: id === uid });
+      }
+    }catch(e){ /* one unreadable record must not empty the whole board */ }
+  }
+  /* streak first, then hours: the two numbers the app already keeps */
+  out.sort((a, b) => (b.bestStreak - a.bestStreak) || (b.hours - a.hours));
+  return out;
+}
