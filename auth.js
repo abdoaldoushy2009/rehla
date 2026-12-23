@@ -552,6 +552,21 @@ export async function countVisit(){
     return snap.exists() ? Number(snap.data().n || 0) : 0;
   }catch(e){ return 0; }
 }
+/* one counter per channel: a link carrying ?ref=instagram adds one to
+   stats/ref_instagram. The label is cleaned to letters, digits, - and _ */
+export async function countRef(name){
+  init();
+  const id = 'ref_' + String(name || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32);
+  if (id === 'ref_') return 0;
+  const ref = doc(db, 'stats', id);
+  try{
+    await setDoc(ref, { n: increment(1), at: serverTimestamp() }, { merge: true });
+  }catch(e){}
+  try{
+    const snap = await getDoc(ref);
+    return snap.exists() ? Number(snap.data().n || 0) : 0;
+  }catch(e){ return 0; }
+}
 export async function readVisits(){
   init();
   try{
