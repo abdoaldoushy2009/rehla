@@ -3,9 +3,9 @@
    deletes the old one. The HTML and the app bundle go to the network first, so
    an update is picked up as soon as there is a connection; everything else
    (icons, world geometry, the three.js build) is served from the cache. */
-const BUILD = 'v181';
+const BUILD = 'v182';
 const CACHE = 'rehla-' + BUILD;
-const SHELL = ['./', './index.html', './app.js', './i18n.js?v=3', './auth.js?v=7', './world.js',
+const SHELL = ['./', './index.html', './app.js', './i18n.js?v=4', './auth.js?v=7', './world.js',
                './three.module.min.js', './manifest.webmanifest', './icon-192.png',
                './icon-512.png', './privacy.html', './bg.jpg'];
 
@@ -36,7 +36,7 @@ self.addEventListener('fetch', e => {
   if (isDoc || isCode){
     e.respondWith((async () => {
       try{
-        const r = await fetch(req);
+        const r = await fetch(req, { cache: 'no-store' });
         if (r && r.ok){ const copy = r.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
         return r;
       }catch(err){
