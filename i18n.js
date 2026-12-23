@@ -187,6 +187,10 @@ const AR = {
 
   /* ---------- account ---------- */
   'Language': 'اللغة',
+  'Arabic is the default. The choice is remembered on this device.':
+    'العربي هو الأساس. اختيارك بيتحفظ على الجهاز ده.',
+  'Arabic is the default. Your choice is remembered on this device only.':
+    'العربي هو الأساس. اختيارك بيتحفظ على الجهاز ده بس.',
   'English': 'إنجليزي',
   'Arabic': 'عربي',
   'Log in': 'دخول',
