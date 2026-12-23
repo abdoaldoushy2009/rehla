@@ -711,7 +711,12 @@
   .flytr i{display:block;height:100%;background:var(--accent);border-radius:999px}
   .crewhero .formula,.duelcard .formula{text-align:left}
   .duelcard .formula.dim{color:var(--label-3)}
-  #bgBar{height:52px;padding:0 8px;display:flex;align-items:center;gap:2px;position:relative}
+  #bgBar{height:52px;padding:0 8px;display:block;position:relative}
+  .bgmain{display:flex;align-items:center;gap:2px;height:52px}
+  #bgMore{display:none;height:40px;align-items:center;gap:2px;padding-bottom:2px}
+  #bgPlayer.moreon #bgMore{display:flex}
+  #bgBar .bgtm{font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--label-3);min-width:30px;text-align:center}
+  #bgPlayer.on.moreon{height:calc(var(--vidh) + 92px)}
   #bgBar .bgseek{position:absolute;left:8px;right:8px;top:0;height:26px;display:flex;align-items:center;cursor:pointer;touch-action:none}
   #bgBar .bgseek .tr{height:4px;width:100%;border-radius:2px;background:rgba(128,128,128,.38);overflow:hidden}
   #bgBar .bgseek i{display:block;height:100%;width:0;background:var(--label-1);border-radius:2px}
@@ -1509,22 +1514,30 @@
   </div>
   <div id="bgBar">
     <div class="bgseek" data-act="pseek" role="slider" aria-label="Seek" tabindex="0"><div class="tr"><i id="bgFill"></i></div></div>
-    <button data-act="pshuffle" aria-label="Shuffle" title="Shuffle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3.4l9.2 10H20M4 17h3.4l9.2-10H20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.6 4.6 20.4 7l-2.8 2.4M17.6 14.6 20.4 17l-2.8 2.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <button data-act="pprev" aria-label="Previous"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14M20 5.5v13L9.5 12z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
-    <button class="bgplay" data-act="ptoggle" aria-label="Play"></button>
-    <button data-act="pnext" aria-label="Next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5v14M4 5.5v13L14.5 12z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
-    <button data-act="prepeat" aria-label="Repeat" title="Repeat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h11.2l-2.4-2.4M18 16H6.8l2.4 2.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.6 8a6 6 0 0 1 1.2 5M6.4 16a6 6 0 0 1-1.2-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
-    <button data-act="pmute" aria-label="Mute" title="Mute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.6v12.8L7.2 14.5H4z" fill="currentColor"/><path d="M15.4 9.2a4 4 0 0 1 0 5.6M18 6.6a7.6 7.6 0 0 1 0 10.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
-    <button class="bgsp" data-act="pspeed" aria-label="Playback speed">1×</button>
-    <button class="bgyt" data-act="pyt" aria-label="YouTube controls: show YouTube's own bar so you can press Skip Ad" title="YouTube controls (for Skip Ad)">YT</button>
-    <div class="grow"></div>
-    <button data-act="playeropen" aria-label="Full player"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H5v4M15 19h4v-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.2" fill="currentColor"/></svg></button>
+    <div class="bgmain">
+      <span class="bgtm" id="bgCurF">0:00</span>
+      <button data-act="pprev" aria-label="Previous"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14M20 5.5v13L9.5 12z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
+      <button class="bgplay" data-act="ptoggle" aria-label="Play"></button>
+      <button data-act="pnext" aria-label="Next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5v14M4 5.5v13L14.5 12z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
+      <span class="bgtm" id="bgDurF">0:00</span>
+      <div class="grow"></div>
+      <button data-act="pmore" class="bgdots" aria-label="More controls"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="18" cy="12" r="1.7" fill="currentColor"/></svg></button>
+    </div>
+    <div id="bgMore">
+      <button data-act="pshuffle" aria-label="Shuffle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3.4l9.2 10H20M4 17h3.4l9.2-10H20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.6 4.6 20.4 7l-2.8 2.4M17.6 14.6 20.4 17l-2.8 2.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button data-act="prepeat" aria-label="Repeat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h11.2l-2.4-2.4M18 16H6.8l2.4 2.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.6 8a6 6 0 0 1 1.2 5M6.4 16a6 6 0 0 1-1.2-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
+      <button data-act="pmute" aria-label="Mute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.6v12.8L7.2 14.5H4z" fill="currentColor"/><path d="M15.4 9.2a4 4 0 0 1 0 5.6M18 6.6a7.6 7.6 0 0 1 0 10.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
+      <button class="bgsp" data-act="pspeed" aria-label="Playback speed">1x</button>
+      <button class="bgyt" data-act="pyt" aria-label="YouTube controls: show YouTube's own bar so you can press Skip Ad" title="YouTube controls (for Skip Ad)">YT</button>
+      <div class="grow"></div>
+      <button data-act="playeropen" aria-label="Full player"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H5v4M15 19h4v-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.2" fill="currentColor"/></svg></button>
+    </div>
   </div>
 </div>
 
 
 <script src="i18n.js?v=4"></script>
 <script src="notify.js?v=1"></script>
-<script type="module" src="app.v189.js"></script>
+<script type="module" src="app.v190.js"></script>
 </body>
 </html>
