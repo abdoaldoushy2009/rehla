@@ -4,7 +4,7 @@
    the Firestore rules, which only ever let a signed-in user read and write their
    own record. Passwords are held by Firebase Authentication, never by this app. */
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword,
+import { getAuth, GoogleAuthProvider, signInWithPopup, linkWithPopup, signInWithEmailAndPassword,
          createUserWithEmailAndPassword, onAuthStateChanged, signOut,
          sendPasswordResetEmail, setPersistence,
          browserLocalPersistence } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
@@ -28,6 +28,71 @@ let current = null;
 let answered = false;
 const subs = [];
 const readySubs = [];
+
+/* ============ calendar, asked for on its own ============
+   Signing in never asks for the calendar. This is a second, separate consent:
+   the app calls it only when someone taps Connect calendar, and it asks for the
+   narrowest read-only scope Google offers for events - no descriptions, no
+   attendees, no Meet links, nothing written. If he refuses, nothing else changes:
+   the app works exactly as it did. */
+const CAL_SCOPE = 'https://www.googleapis.com/auth/calendar.events.readonly';
+export const calendarScope = () => CAL_SCOPE;
+
+export async function connectCalendar(){
+  init();
+  if (!current) throw new Error('sign-in-needed');
+  const provider = new GoogleAuthProvider();
+  provider.addScope(CAL_SCOPE);
+  /* consent, not select_account: Google must show the calendar line itself */
+  provider.setCustomParameters({ prompt: 'consent' });
+  const r = await linkWithPopup(current, provider);
+  const cred = GoogleAuthProvider.credentialFromResult(r);
+  const token = cred && cred.accessToken;
+  if (!token) throw new Error('no-token');
+  return token;
+}
+
+/* What the board is allowed to know: a class name and the days it meets. The
+   window covers the five weeks the board's grid shows plus the next two, and
+   fields= asks Google for those four things and nothing else. Events are folded
+   into one row per class name, so a weekly class is a single card with a grid. */
+export async function fetchClasses(token, daysBack = 35, daysAhead = 14){
+  const from = new Date(Date.now() - daysBack * 86400000);
+  const to = new Date(Date.now() + daysAhead * 86400000);
+  const u = new URL('https://www.googleapis.com/calendar/v3/calendars/primary/events');
+  u.searchParams.set('timeMin', from.toISOString());
+  u.searchParams.set('timeMax', to.toISOString());
+  u.searchParams.set('singleEvents', 'true');
+  u.searchParams.set('orderBy', 'startTime');
+  u.searchParams.set('maxResults', '250');
+  u.searchParams.set('fields', 'items(id,summary,start,status)');
+  const r = await fetch(u.toString(), { headers: { Authorization: 'Bearer ' + token } });
+  if (!r.ok) throw new Error('calendar-' + r.status);
+  const j = await r.json();
+  const dayKeyOf = d => {
+    const t = new Date(d);
+    return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
+  };
+  const byName = new Map();
+  for (const e of (j.items || [])){
+    if (!e || e.status === 'cancelled' || !e.start || !e.start.dateTime) continue;
+    const title = String(e.summary || 'Class').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Class';
+    const k = title.toLowerCase();
+    const at = Date.parse(e.start.dateTime);
+    if (!isFinite(at)) continue;
+    const row = byName.get(k) || { id: 'c' + Math.abs(hash32(k)).toString(36), title, days: [], next: 0 };
+    const dk = dayKeyOf(at);
+    if (!row.days.includes(dk)) row.days.push(dk);
+    if (at >= Date.now() && (!row.next || at < row.next)) row.next = at;
+    byName.set(k, row);
+  }
+  return [...byName.values()].map(r => ({ ...r, days: r.days.sort() }));
+}
+function hash32(str){
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h | 0;
+}
 
 export const ready = () => !!auth;
 /* the messaging module has to share this app instance: a second initializeApp()
