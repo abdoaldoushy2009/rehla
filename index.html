@@ -634,6 +634,19 @@
   #bgPlayer.mini .bgv iframe{width:200px;height:113px;transform:scale(.38);transform-origin:top left;pointer-events:none}
   #bgPlayer.mini .bgmeta{display:block}
   #bgPlayer.mini #bgBar{display:none}
+  /* the bar under the mini player: a real scrubber, thumb-sized */
+  .bgminiseek{display:none}
+  #bgPlayer.mini .bgminiseek{display:flex;align-items:center;gap:8px;position:absolute;left:10px;right:10px;
+    bottom:4px;height:34px;touch-action:none;-webkit-user-select:none;user-select:none;cursor:pointer}
+  #bgPlayer.mini .bgminiseek .tr{position:relative;flex:1 1 auto;height:5px;border-radius:3px;
+    background:rgba(255,255,255,.20)}
+  #bgPlayer.mini .bgminiseek .tr i{position:absolute;left:0;top:0;height:100%;width:0;border-radius:3px;background:#fff}
+  #bgPlayer.mini .bgminiseek .knob{position:absolute;top:50%;left:0;width:13px;height:13px;margin-left:-6.5px;
+    transform:translateY(-50%);border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+  #bgPlayer.mini .bgminiseek span{font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;
+    color:rgba(255,255,255,.78);min-width:32px;text-align:center}
+  #bgPlayer.mini{height:84px;padding-bottom:30px}
+  #bgPlayer.mini .bgmeta{padding-bottom:0}
   #bgPlayer.mini .minictl{display:flex;position:static;left:auto;right:auto;bottom:auto;height:auto;width:auto;
     background:none;padding:0;justify-content:flex-end;gap:2px}
   #bgPlayer.mini .minictl button{color:#fff;width:36px;height:36px}
@@ -697,7 +710,7 @@
   .crewhero .formula,.duelcard .formula{text-align:left}
   .duelcard .formula.dim{color:var(--label-3)}
   #bgBar{height:52px;padding:0 8px;display:flex;align-items:center;gap:2px;position:relative}
-  #bgBar .bgseek{position:absolute;left:8px;right:8px;top:0;height:14px;display:flex;align-items:center;cursor:pointer}
+  #bgBar .bgseek{position:absolute;left:8px;right:8px;top:0;height:26px;display:flex;align-items:center;cursor:pointer;touch-action:none}
   #bgBar .bgseek .tr{height:3px;width:100%;border-radius:2px;background:var(--fill-2);overflow:hidden}
   #bgBar .bgseek i{display:block;height:100%;width:0;background:var(--label-1);border-radius:2px}
   #bgBar button{border:0;background:none;color:var(--label-2);width:34px;height:34px;display:flex;align-items:center;
@@ -1477,6 +1490,11 @@
 <div id="bgPlayer" aria-hidden="true">
   <div class="bgv"><iframe id="bgFrame" title="" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" frameborder="0"></iframe><button id="bgStart" data-act="ptoggle" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.8v14.4L19 12z" fill="currentColor"/></svg></button></div>
   <div class="bgmeta"><div class="bgt" id="bgTitle"></div><div class="bgs" id="bgSub"></div></div>
+  <div class="bgminiseek" data-act="pseek" role="slider" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" tabindex="0">
+    <span id="bgCurM">0:00</span>
+    <div class="tr"><i id="bgFillM"></i><b class="knob" id="bgKnobM"></b></div>
+    <span id="bgDurM">0:00</span>
+  </div>
   <div class="minictl">
     <button data-act="ptoggle" aria-label="Play or pause"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1.4" fill="currentColor"/><rect x="14" y="4.5" width="4" height="15" rx="1.4" fill="currentColor"/></svg></button>
     <button data-act="playeropen" aria-label="Open in Listen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H5v4M15 19h4v-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.2" fill="currentColor"/></svg></button>
@@ -1500,6 +1518,6 @@
 
 <script src="i18n.js?v=4"></script>
 <script src="notify.js?v=1"></script>
-<script type="module" src="app.v185.js"></script>
+<script type="module" src="app.v187.js"></script>
 </body>
 </html>
