@@ -9,6 +9,14 @@
 <meta name="apple-mobile-web-app-title" content="Rehla">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script>
+  /* installed on the home screen, it opens standalone; the worker keeps the
+     shell available offline and never serves an old app after a deploy */
+  if ('serviceWorker' in navigator) window.addEventListener('load', function(){
+    navigator.serviceWorker.register('sw.js').catch(function(){});
+  });
+</script>
 <meta name="description" content="Rehla — study as a flight. Pick a country, its real flight time is your study time.">
 <title>Rehla</title>
 <script>
@@ -1410,6 +1418,6 @@
 </div>
 
 
-<script type="module" src="app.js?v=174"></script>
+<script type="module" src="app.js?v=177"></script>
 </body>
 </html>

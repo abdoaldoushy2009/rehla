@@ -338,20 +338,44 @@ function drawShareCard(){
   g.shadowColor = 'transparent'; g.shadowBlur = 0;
   return c;
 }
-/* the card he shares right after landing: one flight, its real length, his streak */
+/* the card he shares right after landing: one flight, its real length, his streak.
+   It follows whatever size he picked, so a square post and a tall story both fit. */
+function fitSize(g, F, text, weight, start, maxW, min){
+  let sz = start;
+  while (sz > min){
+    g.font = F(weight, sz);
+    if (g.measureText(text).width <= maxW) return sz;
+    sz -= Math.max(1, start * 0.04);
+  }
+  g.font = F(weight, min);
+  return min;
+}
+function wrapLines(g, F, weight, size, text, maxW, maxLines){
+  g.font = F(weight, size);
+  const words = String(text || '').split(/\s+/).filter(Boolean);
+  const lines = []; let cur = '';
+  for (const w of words){
+    const t = cur ? cur + ' ' + w : w;
+    if (g.measureText(t).width > maxW && cur){ lines.push(cur); cur = w; } else cur = t;
+  }
+  if (cur) lines.push(cur);
+  return lines.slice(0, maxLines);
+}
 function drawSessionCard(){
-  const W = 1080, H = 1920, s = SESSION_CARD;
+  const size = SHARE_SIZES[SHARE_PICK] || SHARE_SIZES['ig-story'];
+  const W = size.w, H = size.h, s = SESSION_CARD;
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const g = c.getContext('2d');
   const F = (w, sz) => `${w} ${Math.round(sz)}px -apple-system, "SF Pro Display", "Helvetica Neue", Segoe UI, Roboto, sans-serif`;
   const m = Math.round(W * 0.085);
+  const tall = H / W > 1.2;
 
   const bg = g.createLinearGradient(0, 0, W, H);
   bg.addColorStop(0, '#04060d'); bg.addColorStop(0.55, '#070c18'); bg.addColorStop(1, '#0a1224');
   g.fillStyle = bg; g.fillRect(0, 0, W, H);
   drawStars(g, W, H);
-  drawPlanet(g, W * 0.88, H * 0.60, W * 0.64, 22, 24);
+  drawPlanet(g, W * 0.88, H * (tall ? 0.60 : 0.58), W * (tall ? 0.64 : 0.50), 22, 24);
   const sc = g.createLinearGradient(0, 0, W * 0.92, 0);
   sc.addColorStop(0, 'rgba(4,6,12,.96)'); sc.addColorStop(0.58, 'rgba(4,6,12,.80)'); sc.addColorStop(1, 'rgba(4,6,12,.12)');
   g.fillStyle = sc; g.fillRect(0, 0, W, H);
@@ -361,33 +385,42 @@ function drawSessionCard(){
   g.fillText('REHLA', m, m + W * 0.01);
   if ('letterSpacing' in g) g.letterSpacing = '0px';
 
+  const maxW = W - m * 2;
   g.shadowColor = 'rgba(0,0,0,.65)'; g.shadowBlur = W * 0.02;
-  g.fillStyle = 'rgba(255,255,255,.68)'; g.font = F(600, W * 0.030);
-  g.fillText('Landed in', m, H * 0.285);
+  const labelY = H * (tall ? 0.255 : 0.185);
+  g.fillStyle = 'rgba(255,255,255,.68)'; g.font = F(600, Math.min(W * 0.030, H * 0.030));
+  g.fillText('Landed in', m, labelY);
 
-  g.fillStyle = '#ffffff';
-  const nameSize = W * 0.105;
-  g.font = F(800, nameSize);
-  const words = String(s.en || 'a new country').split(' ');
-  const lines = []; let cur = '';
-  for (const w of words){
-    const t = cur ? cur + ' ' + w : w;
-    if (g.measureText(t).width > W - m * 2 && cur){ lines.push(cur); cur = w; } else cur = t;
+  /* the country, at the largest size that still fits two lines */
+  const nameMax = Math.min(W * 0.105, H * 0.085);
+  let nameSize = nameMax;
+  let lines = wrapLines(g, F, 800, nameSize, s.en || 'a new country', maxW, 2);
+  for (let i = 0; i < 12; i++){
+    const widest = Math.max(...lines.map(l => { g.font = F(800, nameSize); return g.measureText(l).width; }));
+    if (widest <= maxW) break;
+    nameSize *= 0.94;
+    lines = wrapLines(g, F, 800, nameSize, s.en || 'a new country', maxW, 2);
   }
-  if (cur) lines.push(cur);
-  lines.slice(0, 2).forEach((l, i) => g.fillText(l, m, H * 0.285 + nameSize * (1.35 + i)));
+  const nameLead = nameSize * 1.16;
+  g.fillStyle = '#ffffff'; g.font = F(800, nameSize);
+  lines.forEach((l, i) => g.fillText(l, m, labelY + nameLead * (1.15 + i)));
+  /* a two-line country pushes everything below it down, so the number can never
+     land on the name */
+  const nameBottom = labelY + nameLead * (1.15 + lines.length - 1) + nameLead * 0.32;
 
   const dur = fmtDur(s.mins || 0);
-  const bigY = H * 0.615;
-  g.fillStyle = '#ffffff'; g.font = F(800, W * 0.19);
-  g.fillText(dur, m - W * 0.006, bigY);
-  g.fillStyle = 'rgba(255,255,255,.72)'; g.font = F(600, W * 0.031);
-  g.fillText('studied, in one flight', m, bigY + W * 0.052);
+  const durY = Math.max(H * (tall ? 0.60 : 0.52), nameBottom + Math.min(W * 0.19, H * 0.135) * 0.95);
+  const durSize = fitSize(g, F, dur, 800, Math.min(W * 0.19, H * 0.135), maxW, W * 0.07);
+  g.fillStyle = '#ffffff'; g.font = F(800, durSize);
+  g.fillText(dur, m - W * 0.006, durY);
 
-  g.fillStyle = 'rgba(255,255,255,.66)'; g.font = F(600, W * 0.030);
-  g.fillText((s.streak || 0) + ' day streak', m, bigY + W * 0.135);
+  g.fillStyle = 'rgba(255,255,255,.72)'; g.font = F(600, Math.min(W * 0.031, H * 0.026));
+  g.fillText('studied, in one flight', m, durY + durSize * 0.52);
 
-  g.fillStyle = 'rgba(255,255,255,.40)'; g.font = F(500, W * 0.021);
+  g.fillStyle = 'rgba(255,255,255,.66)'; g.font = F(600, Math.min(W * 0.030, H * 0.026));
+  g.fillText((s.streak || 0) + ' day streak', m, durY + durSize * 0.52 + Math.min(W * 0.055, H * 0.055));
+
+  g.fillStyle = 'rgba(255,255,255,.40)'; g.font = F(500, Math.min(W * 0.021, H * 0.020));
   g.fillText('abdoaldoushy2009.github.io/rehla', m, H - m * 0.5);
   g.shadowColor = 'transparent'; g.shadowBlur = 0;
   return c;
@@ -465,7 +498,7 @@ function shareHTML(){
   return `<div class="sec">Where it is going</div>
     <div class="chips">${chips}</div>
     <div class="sub" style="margin:10px 4px 10px">${size.w} × ${size.h}. Your own numbers, nothing made up.</div>
-    ${SHARE_URL ? `<img src="${SHARE_URL}" alt="Your journey card" style="width:100%;border-radius:14px;display:block;box-shadow:var(--shadow)">`
+    ${SHARE_URL ? `<img src="${SHARE_URL}" alt="Your journey card" style="width:100%;max-width:min(100%,560px);margin:0 auto;border-radius:14px;display:block;box-shadow:var(--shadow)">`
       : `<div class="empty inline">Drawing your card…</div>`}
     <div class="row" style="margin-top:14px">
       <button class="btn primary grow" data-act="sharesend">Share</button>
