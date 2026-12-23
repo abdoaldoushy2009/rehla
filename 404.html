@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="robots" content="noindex">
+<title>الصفحة مش موجودة — رحلة</title>
+<style>
+  @font-face{font-family:'NotoAr';src:local('Noto Sans Arabic'),local('NotoSansArabic');font-weight:100 900}
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{min-height:100%}
+  body{
+    font-family:'NotoAr','Noto Sans Arabic','SF Arabic',system-ui,sans-serif;
+    background:#05070d;color:#fff;min-height:100vh;
+    display:flex;align-items:center;justify-content:center;padding:32px;
+    position:relative;overflow:hidden;
+  }
+  .sky{position:fixed;inset:0;
+    background:
+      radial-gradient(56% 66% at 76% 16%, rgba(255,138,60,.16), transparent 60%),
+      radial-gradient(62% 74% at 24% 86%, rgba(70,150,255,.18), transparent 62%),
+      linear-gradient(160deg,#0a0f1c 0%,#070a12 55%,#04060b 100%)}
+  .globe{position:fixed;left:-160px;bottom:-220px;width:560px;height:560px;border-radius:50%;
+    background:radial-gradient(circle at 38% 32%, rgba(120,200,255,.22), rgba(20,60,120,.14) 46%, rgba(6,10,18,0) 68%);
+    box-shadow:0 0 0 1px rgba(140,200,255,.12) inset}
+  .card{position:relative;z-index:2;max-width:560px;text-align:center;display:flex;flex-direction:column;
+    align-items:center;gap:18px}
+  .code{font-size:96px;font-weight:900;line-height:1;letter-spacing:-.03em;
+    background:linear-gradient(180deg,#fff,rgba(255,255,255,.35));-webkit-background-clip:text;background-clip:text;color:transparent}
+  h1{font-size:30px;font-weight:800;letter-spacing:-.01em}
+  p{font-size:17px;line-height:1.7;color:rgba(255,255,255,.66)}
+  a{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 28px;
+    border-radius:16px;background:#0a84ff;color:#fff;font-weight:800;font-size:17px;text-decoration:none;
+    box-shadow:0 12px 30px rgba(10,132,255,.28)}
+  a:active{transform:translateY(1px)}
+  .en{font-size:14px;color:rgba(255,255,255,.4);direction:ltr}
+</style>
+</head>
+<body>
+  <div class="sky"></div><div class="globe"></div>
+  <main class="card">
+    <div class="code">404</div>
+    <h1>الصفحة مش موجودة</h1>
+    <p>يمكن اللينك قديم أو فيه غلطة. ارجع لرحلة من هنا.</p>
+    <a href="/rehla/">افتح رحلة</a>
+    <div class="en">Page not found · <a href="/rehla/" style="display:inline;padding:0;background:none;box-shadow:none;color:rgba(255,255,255,.6);font-weight:600;font-size:14px;min-height:0">rehla</a></div>
+  </main>
+</body>
+</html>
