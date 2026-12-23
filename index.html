@@ -406,7 +406,14 @@
   .hbname em{font-style:normal;font-weight:600;font-size:11px;color:var(--label-2);margin-left:6px}
   .hbcheck{width:21px;height:21px;border-radius:50%;flex:none;padding:0;background:transparent;
     border:1.6px solid color-mix(in srgb,var(--c) 45%,var(--label-2))}
-  .hbcheck.on{background:color-mix(in srgb,var(--c) 88%,var(--surface));border-color:transparent}
+  .hbcheck.on{background:color-mix(in srgb,var(--c) 88%,var(--surface));border-color:transparent;color:var(--surface)}
+  .hbcheck svg{width:13px;height:13px;display:block;margin:0 auto;opacity:0}
+  .hbcheck.on svg{opacity:1}
+  /* a class card says its attendance in words, not only in the circle */
+  .hbatt{display:flex;align-items:center;gap:5px;margin-top:9px;font-size:11.5px;font-weight:700;color:var(--label-2)}
+  .hbatt.on{color:color-mix(in srgb,var(--c) 82%,var(--label))}
+  .hbatt svg{width:12px;height:12px;flex:none}
+  .hbcard.att{box-shadow:inset 0 0 0 1.2px color-mix(in srgb,var(--c) 46%,transparent)}
   .hbgrid{display:grid;grid-template-columns:repeat(7,15px);gap:4px;justify-content:start;margin-top:11px}
   .hbc{height:15px;border-radius:3.5px;background:color-mix(in srgb,var(--label) 11%,transparent)}
   .hbc.on{background:color-mix(in srgb,var(--c) 92%,var(--surface))}
@@ -1578,6 +1585,6 @@
 
 <script src="i18n.js?v=4"></script>
 <script src="notify.js?v=1"></script>
-<script type="module" src="app.v209.js"></script>
+<script type="module" src="app.v212.js"></script>
 </body>
 </html>
