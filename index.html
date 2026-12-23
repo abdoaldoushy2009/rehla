@@ -660,39 +660,44 @@
   .bgmeta{display:none;flex:1 1 auto;min-width:0;padding:0 8px 0 2px}
   .bgmeta .bgt{font-size:13px;font-weight:800;letter-spacing:-.01em;color:var(--label-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .bgmeta .bgs{font-size:11px;font-weight:600;color:var(--label-3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  /* the mini player: a slim bar pinned to the very bottom, Spotify style */
-  #bgPlayer.mini{width:calc(100% - 20px);max-width:calc(100% - 20px);height:60px;left:10px;right:auto;top:auto;
-    bottom:calc(10px + env(safe-area-inset-bottom));transform:none;border-radius:16px;z-index:46;
-    display:flex;align-items:center;padding:0 6px 0 8px;background:#0d1016;color:#fff;
-    border:1px solid rgba(255,255,255,.10);box-shadow:0 12px 34px rgba(6,10,18,.34);overflow:hidden}
-  #bgPlayer.mini .bgmeta .bgt{color:#fff}
-  #bgPlayer.mini .bgmeta .bgs{color:rgba(255,255,255,.62)}
-  #bgPlayer.mini .bgv{width:76px;height:44px;border-radius:9px;flex:none;overflow:hidden;position:relative;background:#0b0d12}
-  #bgPlayer.mini .bgv iframe{width:200px;height:113px;transform:scale(.38);transform-origin:top left;pointer-events:none}
-  #bgPlayer.mini .bgmeta{display:block}
+  /* the mini player: a small square card in the corner, not a strip across the page */
+  #bgPlayer.mini{width:150px;max-width:150px;height:150px;left:auto;right:12px;
+    top:calc(60px + env(safe-area-inset-top));bottom:auto;transform:none;border-radius:18px;z-index:46;
+    display:flex;flex-direction:column;padding:0;background:#0d1016;color:#fff;
+    border:1px solid rgba(255,255,255,.10);box-shadow:0 14px 36px rgba(6,10,18,.42);overflow:hidden}
+  #bgPlayer.mini .bgv{width:100%;height:84px;border-radius:0;flex:none;overflow:hidden;position:relative;background:#0b0d12}
+  #bgPlayer.mini .bgv iframe{width:100%;height:100%;transform:none;pointer-events:none}
+  #bgPlayer.mini .bgmeta{display:block;padding:6px 8px 0;min-width:0;flex:none;height:22px}
+  #bgPlayer.mini .bgmeta .bgt{color:#fff;font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #bgPlayer.mini .bgmeta .bgs{display:none}
   #bgPlayer.mini #bgBar{display:none}
-  /* the bar under the mini player: a real scrubber, thumb-sized */
+  #bgPlayer.mini .minictl{display:flex;position:static;left:auto;right:auto;bottom:auto;order:3;
+    justify-content:center;gap:6px;height:30px;flex:none;background:none;padding:0}
+  #bgPlayer.mini .minictl button{color:#fff;width:30px;height:30px}
+  #bgPlayer.mini .minictl button svg{width:16px;height:16px}
+  #bgPlayer.mini .minictl button[data-act="playeropen"]{display:none}
   .bgminiseek{display:none}
-  #bgPlayer.mini .bgminiseek{display:flex;align-items:center;gap:8px;position:absolute;left:10px;right:10px;
-    bottom:4px;height:34px;touch-action:none;-webkit-user-select:none;user-select:none;cursor:pointer}
-  #bgPlayer.mini .bgminiseek .tr{position:relative;flex:1 1 auto;height:5px;border-radius:3px;
-    background:rgba(255,255,255,.20)}
-  #bgPlayer.mini .bgminiseek .tr i{position:absolute;left:0;top:0;height:100%;width:0;border-radius:3px;background:#fff}
-  #bgPlayer.mini .bgminiseek .knob{position:absolute;top:50%;left:0;width:13px;height:13px;margin-left:-6.5px;
-    transform:translateY(-50%);border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
-  #bgPlayer.mini .bgminiseek span{font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;
-    color:rgba(255,255,255,.78);min-width:32px;text-align:center}
-  #bgPlayer.mini{height:84px;padding-bottom:30px}
-  #bgPlayer.mini .bgmeta{padding-bottom:0}
-  #bgPlayer.mini .minictl{display:flex;position:static;left:auto;right:auto;bottom:auto;height:auto;width:auto;
-    background:none;padding:0;justify-content:flex-end;gap:2px}
-  #bgPlayer.mini .minictl button{color:#fff;width:36px;height:36px}
-  #bgPlayer.mini .minictl button svg{width:19px;height:19px}
+  #bgPlayer.mini .bgminiseek{display:flex;align-items:center;gap:6px;position:static;left:auto;right:auto;
+    bottom:auto;order:4;margin-top:auto;padding:0 8px 3px;height:14px;flex:none;
+    touch-action:none;-webkit-user-select:none;user-select:none;cursor:pointer}
+  #bgPlayer.mini .bgminiseek .tr{position:relative;flex:1 1 auto;height:3px;border-radius:2px;
+    background:rgba(255,255,255,.22)}
+  #bgPlayer.mini .bgminiseek .tr i{position:absolute;left:0;top:0;height:100%;width:0;border-radius:2px;background:#fff}
+  #bgPlayer.mini .bgminiseek .knob{position:absolute;top:50%;left:0;width:9px;height:9px;margin-left:-4.5px;
+    transform:translateY(-50%);border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+  #bgPlayer.mini .bgminiseek span{font-size:9px;font-weight:600;font-variant-numeric:tabular-nums;
+    color:rgba(255,255,255,.7);min-width:24px;text-align:center}
   #bgPlayer.mini #bgStart{display:none}
-  #bgPlayer.mini #posterPlay{display:none}
-  #bgPlayer.mini #playerPoster{border-radius:9px}
-  /* on the flight screen the Pause / End row wins the bottom: the bar tucks above it */
+  #bgPlayer.mini #posterPlay{width:34px;height:34px}
+  #bgPlayer.mini #posterPlay svg{width:16px;height:16px}
+  #bgPlayer.mini #playerPoster{border-radius:0}
+  /* on the flight screen the Pause / End row wins the bottom: the card tucks above it */
   body.inflight #bgPlayer.mini{bottom:calc(76px + env(safe-area-inset-bottom))}
+  @media (min-width:900px){
+    /* on a laptop the card sits in the bottom corner, out of the panel's way */
+    #bgPlayer.mini{top:auto;bottom:calc(16px + env(safe-area-inset-bottom))}
+    body.inflight #bgPlayer.mini{bottom:calc(16px + env(safe-area-inset-bottom))}
+  }
   /* boarding pass: the shape of a real pass, carrying only the app's own numbers */
   .passes{display:flex;flex-direction:column;gap:12px;margin:4px 0 10px}
   .pass{position:relative;border-radius:16px;overflow:hidden;background:var(--bg-1);
@@ -1292,11 +1297,13 @@
     .navdesk{display:flex}
     .brand .bmark{width:20px;height:20px}
     /* docked under the nav, never taller than the window, so the card can never clip */
-    /* the card takes the middle of the window, not the right edge */
-    .panel{left:50%;right:auto;bottom:auto;top:calc(74px + env(safe-area-inset-top));transform:translateX(-50%);width:392px;padding:0}
-    .panel .card{max-height:calc(100vh - 100px);overflow-y:auto;overscroll-behavior:contain}
+    /* the card stays on the right, centred in the height of the window */
+    .panel{left:auto;right:28px;bottom:auto;top:50%;transform:translateY(-50%);width:392px;padding:0}
+    /* the card sizes to its content: no scrollbar inside the panel */
+    .panel .card{max-height:none;overflow:visible}
     /* the card is centred beside the globe, so the video must not push it down */
-    body.playeron .panel,body.posteron .panel{top:calc(74px + env(safe-area-inset-top));transform:translateX(-50%);overflow:visible}
+    /* the small player lives in a corner, so the card keeps the middle of the right side */
+    body.playeron .panel,body.posteron .panel{top:50%;transform:translateY(-50%);overflow:visible}
     .card{max-width:none;padding:22px 22px 18px;border-radius:22px}
     .timer{font-size:70px}
     .timer.small{font-size:48px}
@@ -1319,7 +1326,7 @@
     /* the card centres over the globe, so it never sits under the side panel */
     #bgPlayer{left:calc((100% - 420px) / 2)}
     /* on a sheet the panel is not there, so the card takes the middle of the window */
-    body.sheetopen #bgPlayer{left:50%}
+    body.sheetopen #bgPlayer:not(.mini){left:50%}
 
     .sheet .content{padding:0 max(24px, calc((100% - 900px) / 2)) 48px}
     /* the country list on a laptop: two columns, so the row does not stretch */
