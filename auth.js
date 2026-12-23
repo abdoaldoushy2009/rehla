@@ -61,9 +61,18 @@ export async function connectCalendar(){
    window covers the five weeks the board's grid shows plus the next two, and
    fields= asks Google for those four things and nothing else. Events are folded
    into one row per class name, so a weekly class is a single card with a grid. */
+/* What the last calendar read actually did, so the app can say it plainly
+   instead of guessing: granted or refused, Google's own status, how many events
+   came back, how many carried a start time, and the window it asked for. */
+let LAST_CAL = null;
+export const lastCalendar = () => LAST_CAL;
+
 export async function fetchClasses(token, daysBack = 35, daysAhead = 14){
   const from = new Date(Date.now() - daysBack * 86400000);
   const to = new Date(Date.now() + daysAhead * 86400000);
+  const diag = { at: Date.now(), from: from.toISOString(), to: to.toISOString(),
+                 daysBack, daysAhead, status: 0, error: '', items: 0, withStart: 0, classes: 0, ok: false };
+  LAST_CAL = diag;
   const u = new URL('https://www.googleapis.com/calendar/v3/calendars/primary/events');
   u.searchParams.set('timeMin', from.toISOString());
   u.searchParams.set('timeMax', to.toISOString());
@@ -71,9 +80,22 @@ export async function fetchClasses(token, daysBack = 35, daysAhead = 14){
   u.searchParams.set('orderBy', 'startTime');
   u.searchParams.set('maxResults', '250');
   u.searchParams.set('fields', 'items(id,summary,start,status)');
-  const r = await fetch(u.toString(), { headers: { Authorization: 'Bearer ' + token } });
-  if (!r.ok) throw new Error('calendar-' + r.status);
+  let r;
+  try{ r = await fetch(u.toString(), { headers: { Authorization: 'Bearer ' + token } }); }
+  catch(e){ diag.error = 'network: ' + String((e && e.message) || e); throw e; }
+  diag.status = r.status;
+  if (!r.ok){
+    /* Google's own reason, kept verbatim: 403 access_denied is a refused scope,
+       401 is a dead token, anything else is a real API error */
+    let body = '';
+    try{ body = await r.text(); }catch(e){}
+    const m = /"reason"\s*:\s*"([^"]+)"/.exec(body);
+    diag.error = 'HTTP ' + r.status + (m ? ' ' + m[1] : '');
+    try{ diag.message = (/"(?:message)"\s*:\s*"([^"]+)"/.exec(body) || [])[1] || ''; }catch(e){}
+    throw new Error('calendar-' + r.status + (m ? ' ' + m[1] : ''));
+  }
   const j = await r.json();
+  diag.items = (j.items || []).length;
   const dayKeyOf = d => {
     const t = new Date(d);
     return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
@@ -81,6 +103,7 @@ export async function fetchClasses(token, daysBack = 35, daysAhead = 14){
   const byName = new Map();
   for (const e of (j.items || [])){
     if (!e || e.status === 'cancelled' || !e.start || !e.start.dateTime) continue;
+    diag.withStart++;
     const title = String(e.summary || 'Class').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Class';
     const k = title.toLowerCase();
     const at = Date.parse(e.start.dateTime);
@@ -91,7 +114,10 @@ export async function fetchClasses(token, daysBack = 35, daysAhead = 14){
     if (at >= Date.now() && (!row.next || at < row.next)) row.next = at;
     byName.set(k, row);
   }
-  return [...byName.values()].map(r => ({ ...r, days: r.days.sort() }));
+  const list = [...byName.values()].map(r => ({ ...r, days: r.days.sort() }));
+  diag.classes = list.length;
+  diag.ok = true;
+  return list;
 }
 function hash32(str){
   let h = 2166136261;
@@ -137,8 +163,11 @@ export function init(){
    sign-in is retried without it, so a calendar refusal can never keep him out of
    his own app. userinfo gives the name and photo; the same token reads the
    calendar, so the classes are there the moment the sign-in finishes. */
+let LAST_SIGNIN = null;
+export const lastSignIn = () => LAST_SIGNIN;
 export async function signInGoogle(){
   init();
+  LAST_SIGNIN = null; LAST_CAL = null;
   let r = null, calAsked = true, calRefused = false;
   const base = () => {
     const provider = new GoogleAuthProvider();
@@ -183,11 +212,15 @@ export async function signInGoogle(){
       catch(e){ classes = null; calOk = false; calRefused = true; }
     }
   }catch(e){ /* the profile still works without it */ }
+  LAST_SIGNIN = { at: Date.now(), extra, classes,
+                  calendar: !!(calOk && calAsked),
+                  refused: !!calRefused || !calAsked,
+                  diag: LAST_CAL };
   try{
     r.user.googleExtra = extra;
     r.user.googleClasses = classes;
-    r.user.googleCalendar = calOk && calAsked;
-    r.user.googleCalendarRefused = !!calRefused || !calAsked;
+    r.user.googleCalendar = LAST_SIGNIN.calendar;
+    r.user.googleCalendarRefused = LAST_SIGNIN.refused;
   }catch(e){}
   return r.user;
 }
