@@ -3696,6 +3696,10 @@ function gateReason(e){
 }
 
 async function gateAction(kind){
+  if (kind === 'guest'){
+    try{ localStorage.setItem('rehla.guest','1'); }catch(e){}
+    hideGate(); toast('Browsing as a guest'); return;
+  }
   if (GATE.busy) return;
   const email = (document.getElementById('gEmail') || {}).value || '';
   const pass = (document.getElementById('gPass') || {}).value || '';
@@ -3755,9 +3759,10 @@ document.addEventListener('keydown', e => {
 
 /* the gate goes up before anything else paints, in a neutral state until the
    session check answers */
-showGate();
-gateBusy(true);
-gateNote('Checking your session…');
+/* a guest who has already chosen to browse without an account is not stopped
+   by the gate again - the session check still closes it for a signed-in user */
+const guestChosen = (() => { try { return localStorage.getItem('rehla.guest') === '1'; } catch(e){ return false; } })();
+if (!guestChosen){ showGate(); gateBusy(true); gateNote('Checking your session…'); }
 /* if the auth layer never answers (slow network, blocked module), the form still
    has to appear - a signed-in user who arrives late closes the gate anyway */
 setTimeout(() => { if (!ACCOUNT.user){ gateBusy(false); gateNote(''); } }, 6000);

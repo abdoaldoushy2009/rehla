@@ -1064,6 +1064,7 @@
   .gate .gbtn[disabled]{opacity:.55;cursor:default}
   .gate .gor{display:flex;align-items:center;gap:12px;color:var(--label-3);font-size:12px;margin:18px 0}
   .gate .gor::before,.gate .gor::after{content:'';height:.5px;background:var(--sep);flex:1}
+  .gate .gguest{margin-top:16px;align-self:center;background:none;border:0;font:inherit;font-size:13.5px;color:var(--label-2);text-decoration:underline;cursor:pointer}
   .gate .gnote{font-size:13.5px;line-height:1.45;margin-top:14px;min-height:18px;color:var(--label-2)}
   .gate .gnote.bad{color:var(--danger)}
   .gate .gnote.good{color:var(--accent)}
@@ -1371,6 +1372,7 @@
       </div>
       <div class="gor">or</div>
       <button class="gbtn ghost" data-g="google">Continue with Google</button>
+      <button class="gguest" data-g="guest">Continue as a guest - progress stays on this phone</button>
       <div class="gnote" id="gNote"></div>
     </div>
   </div>
@@ -1413,6 +1415,6 @@
 </div>
 
 
-<script type="module" src="app.js?v=170"></script>
+<script type="module" src="app.js?v=171"></script>
 </body>
 </html>
