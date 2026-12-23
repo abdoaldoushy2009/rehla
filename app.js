@@ -2333,27 +2333,95 @@ async function loadSocial(force){
   SOCIAL.busy = false; SOCIAL.loaded = true;
 }
 
+/* Crew: a streak with one person, or a challenge to one person. Both sides are
+   recorded here, on this phone, because that is what works with no backend:
+   every tick is his own. A version where the other person ticks on their own
+   phone needs the account backend (see the note in the screen). */
+function duelList(){
+  if (!Array.isArray(S.duels)) S.duels = [];
+  return S.duels;
+}
+function duelFor(mid){
+  return duelList().filter(d => d.who === mid);
+}
+function duelMyDays(){
+  const map = dayMap();
+  return Object.keys(map).filter(k => map[k] >= STUDY_DAY_MS);
+}
+function duelDaysBoth(d){
+  const mine = duelMyDays();
+  const theirs = Object.keys(d.theirs || {});
+  return mine.filter(k => theirs.includes(k));
+}
+function duelRun(days){
+  /* consecutive days ending today or yesterday */
+  if (!days.length) return 0;
+  const set = new Set(days);
+  const d = new Date();
+  if (!set.has(dayKey(d))) d.setDate(d.getDate() - 1);
+  let n = 0, guard = 0;
+  while (guard++ < 400 && set.has(dayKey(d))){ n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function duelStatus(d){
+  if (d.state === 'pending') return 'Waiting for them to take it up';
+  if (d.kind === 'streak') return duelRun(duelDaysBoth(d)) + '-day shared streak';
+  return 'Live · ' + Math.round(((d.mine || 0) / 60000)) + 'm of ' + Math.round((d.target || 0) / 60000) + 'm';
+}
 function crewHTML(){
-  /* Crew is now two things only: the streak and the daily challenge. The
-     friends, work groups and messages that used to live here are gone. */
   const st = streakInfo();
-  const d = dailyGet();
+  const d0 = dailyGet();
   const best = st.best || 0;
-  const todayMs = (dayMap()[dayKey()] || 0);
+  const people = crewList().filter(m => m.id !== 'me');
+  const duels = duelList();
+  const todayK = dayKey();
+  const row = m => {
+    const mine = duelFor(m.id);
+    const shared = mine.find(x => x.kind === 'streak');
+    const chal = mine.find(x => x.kind === 'challenge');
+    return `<div class="duelrow">
+      <span class="crewdot" style="background:${m.color}"></span>
+      <div class="grow"><div class="nm">${m.name}</div>
+        <div class="meta">${shared ? duelStatus(shared) : 'No streak yet'}${chal ? ' · ' + duelStatus(chal) : ''}</div></div>
+      ${shared ? '' : `<button class="btn ghost sm" data-act="duelstreak" data-id="${m.id}">Streak</button>`}
+      ${chal ? '' : `<button class="btn ghost sm" data-act="duelchal" data-id="${m.id}">Challenge</button>`}
+    </div>`;
+  };
+  const live = duels.map(d => {
+    const m = crewList().find(x => x.id === d.who) || { name: 'Someone', color: '#999' };
+    const both = duelDaysBoth(d);
+    const ticked = !!(d.theirs || {})[todayK];
+    return `<div class="duelcard">
+      <div class="duelhead"><b>${d.kind === 'streak' ? 'Streak with ' + m.name : 'Challenge · ' + m.name}</b>
+        <span class="duelstate${d.state === 'live' ? ' on' : ''}">${d.state === 'pending' ? 'pending' : 'live'}</span></div>
+      <div class="formula">${duelStatus(d)}</div>
+      ${d.kind === 'streak'
+        ? `<div class="formula dim">${both.length} day${both.length === 1 ? '' : 's'} studied by both · you ${duelMyDays().length}, them ${Object.keys(d.theirs || {}).length}</div>
+           <button class="bbtn${ticked ? ' ghost' : ''}" data-act="dueltheirs" data-id="${d.id}" aria-pressed="${ticked ? 'true' : 'false'}">${ticked ? m.name + ' studied today ✓' : m.name + ' studied today'}</button>`
+        : `<div class="formula dim">${d.state === 'pending' ? 'Sent · not taken up yet' : 'Both sides tick their own days here'}</div>
+           ${d.state === 'pending' ? `<button class="bbtn" data-act="duelaccept" data-id="${d.id}">They took it up</button>` : ''}`}
+    </div>`;
+  }).join('');
   return `
   <div class="crewhero">
     <div class="bsub">Your streak</div>
     <div class="crewbig"><b>${st.days}</b><span>${st.days === 1 ? 'day' : 'days'}</span></div>
-    <div class="crewline">Best ${best} ${best === 1 ? 'day' : 'days'} · a day counts at ${Math.round(STUDY_DAY_MS / 60000)} minutes · one rest day a week is allowed</div>
-    <div class="crewline dim">${todayMs ? fmtDur(Math.round(todayMs / 60000)) + ' studied today' : 'Nothing studied today yet'}</div>
+    <div class="crewline">Best ${best} · a day counts at ${Math.round(STUDY_DAY_MS / 60000)} minutes · one rest day a week is allowed</div>
   </div>
   <div class="crewhero">
     <div class="bsub">Daily challenge</div>
-    ${d ? `<div class="crewbig"><b>${d.en || d.id}</b></div>
-      <div class="crewline">${fmtDur(d.mins)} · ${fmtNum(d.dist)} km from your start</div>
+    ${d0 ? `<div class="crewbig"><b>${d0.en || d0.id}</b></div>
+      <div class="crewline">${fmtDur(d0.mins)} · ${fmtNum(d0.dist)} km from your start</div>
       <button class="btn sunset block" data-act="daily" style="margin-top:16px">Fly it now</button>`
-      : `<div class="crewline">Every country you can reach is already landed, so there is no challenge left today. Extend your reach with another flight.</div>`}
-  </div>`;
+      : `<div class="crewline">Every country you can reach is already landed, so there is no challenge left today.</div>`}
+  </div>
+  <div class="sec">Streak or challenge someone</div>
+  ${people.length ? `<div class="duellist">${people.map(row).join('')}</div>`
+    : `<div class="empty inline">Add someone below, then you can start a streak with them or send them a challenge.</div>`}
+  ${live ? `<div class="sec">Going on</div>${live}` : ''}
+  <div class="crewadd" style="margin-top:12px"><input id="crewName" type="text" maxlength="16" placeholder="Their name" autocomplete="off">
+    <button class="btn primary" data-act="crewadd">Add</button></div>
+  <div class="formula" style="margin-top:10px">Everyone here is on this phone, so both sides are ticked here. A streak that the other person ticks on their own phone needs the account backend, which this build does not have yet.</div>`;
 }
 
 /* ============ badges and month comparison ============ */
@@ -4210,6 +4278,24 @@ document.addEventListener('click', e => {
     if (a === 'daily'){ const d = dailyGet(); if (d){ sel = d; beginFlight(d.id); } return; }
     /* the board's main action: the daily challenge if there is one, otherwise
        the country list, so it always does something */
+    if (a === 'duelstreak' || a === 'duelchal'){
+      const id = actEl.dataset.id;
+      const d = { id: 'd' + Date.now().toString(36), kind: a === 'duelstreak' ? 'streak' : 'challenge',
+        who: id, state: a === 'duelstreak' ? 'live' : 'pending', theirs: {}, mine: 0,
+        target: a === 'duelstreak' ? 0 : 20 * 60000, at: Date.now() };
+      duelList().push(d); save(); openSheet('crew'); return;
+    }
+    if (a === 'dueltheirs'){
+      const d = duelList().find(x => x.id === actEl.dataset.id);
+      if (d){ d.theirs = d.theirs || {}; const k = dayKey();
+        if (d.theirs[k]) delete d.theirs[k]; else d.theirs[k] = 1; save(); openSheet('crew'); }
+      return;
+    }
+    if (a === 'duelaccept'){
+      const d = duelList().find(x => x.id === actEl.dataset.id);
+      if (d){ d.state = 'live'; save(); openSheet('crew'); }
+      return;
+    }
     if (a === 'startstudy'){
       const d = dailyGet();
       if (d){ sel = d; beginFlight(d.id); return; }
