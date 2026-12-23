@@ -600,7 +600,7 @@
         --vidh:calc(var(--vidw) * 9 / 16)}
   #bgPlayer{position:fixed;left:50%;transform:translateX(-50%);top:var(--vidtop);width:var(--vidw);
     transition:none!important;will-change:auto;
-    height:0;overflow:hidden;opacity:0;pointer-events:none;z-index:45;background:var(--bg-1);border-radius:18px;
+    height:0;overflow:hidden;opacity:0;pointer-events:none;z-index:45;background:var(--page,#0d1016);border-radius:18px;
     border:1px solid var(--line-1);box-shadow:0 18px 40px rgba(8,16,32,.22)}
   #bgPlayer.on{height:calc(var(--vidh) + 52px);opacity:1;pointer-events:auto}
   .bgv{height:var(--vidh);overflow:hidden;border-radius:17px 17px 0 0;background:#000;position:relative}
@@ -652,6 +652,8 @@
   #bgPlayer.mini .minictl button{color:#fff;width:36px;height:36px}
   #bgPlayer.mini .minictl button svg{width:19px;height:19px}
   #bgPlayer.mini #bgStart{display:none}
+  #bgPlayer.mini #posterPlay{display:none}
+  #bgPlayer.mini #playerPoster{border-radius:9px}
   /* on the flight screen the Pause / End row wins the bottom: the bar tucks above it */
   body.inflight #bgPlayer.mini{bottom:calc(76px + env(safe-area-inset-bottom))}
   .flightpanel{padding-bottom:84px}
@@ -711,7 +713,7 @@
   .duelcard .formula.dim{color:var(--label-3)}
   #bgBar{height:52px;padding:0 8px;display:flex;align-items:center;gap:2px;position:relative}
   #bgBar .bgseek{position:absolute;left:8px;right:8px;top:0;height:26px;display:flex;align-items:center;cursor:pointer;touch-action:none}
-  #bgBar .bgseek .tr{height:3px;width:100%;border-radius:2px;background:var(--fill-2);overflow:hidden}
+  #bgBar .bgseek .tr{height:4px;width:100%;border-radius:2px;background:rgba(128,128,128,.38);overflow:hidden}
   #bgBar .bgseek i{display:block;height:100%;width:0;background:var(--label-1);border-radius:2px}
   #bgBar button{border:0;background:none;color:var(--label-2);width:34px;height:34px;display:flex;align-items:center;
     justify-content:center;border-radius:10px;cursor:pointer;flex:none}
@@ -725,11 +727,17 @@
   body.playeron .sheet .content{padding-top:calc(var(--vidh) + 72px)}
   /* a sheet's own header must stay above the card, so the card drops below it */
   body.sheetopen #bgPlayer{top:calc(52px + env(safe-area-inset-top) + 8px)}
-  /* before play the same slot shows the artwork, never an empty black box */
-  #playerPoster{position:fixed;left:0;right:0;top:calc(52px + env(safe-area-inset-top));
-    aspect-ratio:16/9;max-height:40vh;z-index:45;background:var(--fill-1) center/cover no-repeat;
-    display:flex;align-items:center;justify-content:center;color:var(--label-3);font-size:30px}
+  /* before play the card shows the still thumbnail with our own play button on it */
+  #playerPoster{position:absolute;inset:0;z-index:2;background:#0b0d12 center/cover no-repeat;
+    display:flex;align-items:center;justify-content:center;border-radius:17px 17px 0 0}
   #playerPoster[hidden]{display:none}
+  #posterPlay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:66px;height:66px;
+    border-radius:50%;border:0;background:rgba(10,14,22,.55);color:#fff;display:flex;align-items:center;
+    justify-content:center;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+    box-shadow:0 10px 26px rgba(6,10,18,.35)}
+  #posterPlay svg{width:26px;height:26px;margin-left:3px}
+  /* the still thumbnail is what he sees; the frame underneath never shows its own chrome */
+  body.posteron #bgPlayer iframe{opacity:0}
   body.posteron .sheet[data-kind="listen"] .content,body.posteron .sheet[data-kind="player"] .content{padding-top:calc(var(--vidh) + 20px)}
   body.posteron .panel{top:calc(var(--vidtop) + var(--vidh) + 8px);overflow-y:auto;-webkit-overflow-scrolling:touch;
     overscroll-behavior:contain}
@@ -1486,9 +1494,8 @@
 <div class="modal" id="modal"><div class="backdrop" data-close="1"></div><div class="box" id="modalBox"></div></div>
 <div class="flockwrap" id="flockwrap" hidden><div class="flock" id="flock"></div></div>
 <div class="toast" id="toast"></div>
-<div id="playerPoster" hidden aria-hidden="true"></div>
 <div id="bgPlayer" aria-hidden="true">
-  <div class="bgv"><iframe id="bgFrame" title="" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" frameborder="0"></iframe><button id="bgStart" data-act="ptoggle" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.8v14.4L19 12z" fill="currentColor"/></svg></button></div>
+  <div class="bgv"><div id="playerPoster" hidden aria-hidden="true"><button id="posterPlay" data-act="ptoggle" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.8v14.4L19 12z" fill="currentColor"/></svg></button></div><iframe id="bgFrame" title="" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" frameborder="0"></iframe><button id="bgStart" data-act="ptoggle" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.8v14.4L19 12z" fill="currentColor"/></svg></button></div>
   <div class="bgmeta"><div class="bgt" id="bgTitle"></div><div class="bgs" id="bgSub"></div></div>
   <div class="bgminiseek" data-act="pseek" role="slider" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" tabindex="0">
     <span id="bgCurM">0:00</span>
@@ -1518,6 +1525,6 @@
 
 <script src="i18n.js?v=4"></script>
 <script src="notify.js?v=1"></script>
-<script type="module" src="app.v187.js"></script>
+<script type="module" src="app.v189.js"></script>
 </body>
 </html>
