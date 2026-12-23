@@ -148,9 +148,12 @@ export async function fetchClasses(token, daysBack = 35, daysAhead = 14){
       const k = title.toLowerCase();
       const at = Date.parse(e.start.dateTime);
       if (!isFinite(at)) continue;
-      const row = byName.get(k) || { id: 'c' + Math.abs(hash32(k)).toString(36), title, days: [], next: 0 };
+      const row = byName.get(k) || { id: 'c' + Math.abs(hash32(k)).toString(36), title, days: [], next: 0, slots: [] };
       const dk = dayKeyOf(at);
       if (!row.days.includes(dk)) row.days.push(dk);
+      /* the start time of every instance, so the board can put a day's classes in
+         the order they actually begin */
+      if (!row.slots.some(x => x.d === dk && x.t === at)) row.slots.push({ d: dk, t: at });
       if (at >= Date.now() && (!row.next || at < row.next)) row.next = at;
       byName.set(k, row);
     }
