@@ -1728,6 +1728,10 @@ function syncPlayerChrome(){
   box.classList.toggle('on', on);
   box.classList.toggle('full', mode === 'full');
   box.classList.toggle('mini', mode === 'mini');
+  const bt0 = document.getElementById('bgTitle'), bs0 = document.getElementById('bgSub');
+  if (bt0) bt0.textContent = NOW ? String(NOW.title || NOW.id || '') : '';
+  if (bs0) bs0.textContent = !NOW ? '' : (NOW.kind === 'playlist' ? 'YouTube playlist' : 'YouTube video');
+  const yb0 = document.querySelector('.bgyt'); if (yb0) yb0.classList.toggle('on', !!PLAY.yt);
   document.body.classList.toggle('playeron', mode === 'full');
   box.setAttribute('aria-hidden', on ? 'false' : 'true');
 }
@@ -2954,8 +2958,8 @@ async function fetchTitle(id){
   }catch(e){}
 }
 const listenSrc = x => x.kind === 'playlist'
-  ? `https://www.youtube-nocookie.com/embed/videoseries?list=${x.id}&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&controls=0`
-  : `https://www.youtube-nocookie.com/embed/${x.id}?rel=0&modestbranding=1&playsinline=1&enablejsapi=1&controls=0`;
+  ? `https://www.youtube-nocookie.com/embed/videoseries?list=${x.id}&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&controls=${PLAY.yt?1:0}`
+  : `https://www.youtube-nocookie.com/embed/${x.id}?rel=0&modestbranding=1&playsinline=1&enablejsapi=1&controls=${PLAY.yt?1:0}`;
 
 /* ---- Listen: one player that outlives the screen ----
    The player lives in the page, not in the Listen screen, so closing the screen
@@ -2970,7 +2974,7 @@ function playerCmd(func, args){
 }
 /* YouTube tells the page where it is, if the page asks. This is the only honest
    source for the progress bar: if it never answers, the bar simply does not move. */
-const PLAY = { playing: false, t: 0, dur: 0, ready: false };
+const PLAY = { playing: false, t: 0, dur: 0, ready: false, yt: false };
 function askPlayer(){
   const f = playerFrame();
   if (!f || !f.contentWindow) return;
@@ -3340,6 +3344,10 @@ function paintBgBar(){
   if (mt) mt.innerHTML = PLAY.playing
     ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1.4" fill="currentColor"/><rect x="14" y="4.5" width="4" height="15" rx="1.4" fill="currentColor"/></svg>'
     : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.8v14.4L19 12z" fill="currentColor"/></svg>';
+  const bt = document.getElementById('bgTitle'), bs = document.getElementById('bgSub');
+  if (bt) bt.textContent = (NOW && (NOW.title || NOW.id)) ? String(NOW.title || NOW.id) : '';
+  if (bs) bs.textContent = !NOW ? '' : (NOW.kind === 'playlist' ? 'YouTube playlist' : 'YouTube video');
+  const yb = q('pyt'); if (yb) yb.classList.toggle('on', !!PLAY.yt);
   const st2 = document.getElementById('bgStart');
   if (st2) st2.innerHTML = PLAY.playing
     ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1.4" fill="currentColor"/><rect x="14" y="4.5" width="4" height="15" rx="1.4" fill="currentColor"/></svg>'
@@ -4430,6 +4438,19 @@ document.addEventListener('click', e => {
       return;
     }
     if (a === 'srange'){ S.statsRange = actEl.dataset.r; save(); renderBoard(); return; }
+    /* YouTube's own bar, so his real Skip Ad is there during an ad. Nothing is
+       blocked or scripted: this only swaps which chrome the player shows. */
+    if (a === 'pyt'){
+      PLAY.yt = !PLAY.yt;
+      if (NOW && NOW.kind !== 'audio'){
+        const f = playerFrame();
+        if (f){
+          const at = Math.max(0, Math.floor(PLAY.t || 0));
+          f.src = listenSrc(NOW) + '&autoplay=1&start=' + at;
+        }
+      }
+      syncPlayerChrome(); refreshPlayerUI(); return;
+    }
     if (a === 'btick'){
       habToggleRow(actEl.dataset.h, actEl.dataset.d);
       renderBoard(); return;
