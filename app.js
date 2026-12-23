@@ -1537,6 +1537,7 @@ function render(){
   wireSubjFade();
   drawEarth();
   buildOverlays();
+  if (window.trHTML) window.trHTML(document.body);
 }
 function dailyGet(){
   const today = dayKey();
@@ -1950,6 +1951,7 @@ function openSheet(kind){
   const skipTitle = kind === 'listen' && NOW;
   const keepScroll = (prevKind === kind) ? sheetContent.scrollTop : 0;
   sheetContent.innerHTML = (skipTitle ? '' : `<h1 class="ltitle">${sheetTitle.textContent}</h1>`) + body;
+  if (window.trHTML) window.trHTML(sheetContent);
   if (kind === 'account') setTimeout(wireAccount, 0);
   if (kind === 'habit') setTimeout(wireHabit, 0);
   if (kind === 'share' && !SHARE_URL){
@@ -4039,7 +4041,12 @@ function syncReason(e){
 }
 
 function accountHTML(){
-  const u = ACCOUNT.user;
+  const u = ACCOUNT.user;  const langBlock = `<div class="sec">Language</div>
+  <div class="seg">
+    <button data-act="setlang" data-lang="ar" class="${(window.getLang && window.getLang()==='ar')?'on':''}">العربية</button>
+    <button data-act="setlang" data-lang="en" class="${(window.getLang && window.getLang()==='en')?'on':''}">English</button>
+  </div>
+  <div class="sub" style="margin:6px 4px 0">Arabic is the default. The choice is remembered on this device.</div>`;
   if (!u) return `<div class="sec">Save your progress</div>
     <div class="notice">Everything you have flown is stored in this browser only. Sign in and it follows you to any device.</div>
     <button class="btn primary block" data-act="google" style="margin-top:12px">Continue with Google</button>
@@ -4053,7 +4060,8 @@ function accountHTML(){
       <button class="btn ghost grow" data-act="emailsignup">Create account</button>
     </div>
     <div class="formula">Your password is held by Firebase, never by this app. Nothing is shared with anyone else, and no one can find you in the app until you add them yourself.</div>
-    ${ACCOUNT.note ? `<div class="notice">${ACCOUNT.note}</div>` : ''}`;
+    ${ACCOUNT.note ? `<div class="notice">${ACCOUNT.note}</div>` : ''}
+    ${langBlock}`;
 
   const ok = ACCOUNT.sync === 'ok';
   const nm = profileName().trim() || (u.displayName || '') || 'Traveller';
@@ -4134,6 +4142,8 @@ function accountHTML(){
     ${(S.profile && S.profile.locale) ? `<div class="item"><div class="grow"><div class="nm">Language</div>
       <div class="meta">What Google reports for your account</div></div><span class="tag">${S.profile.locale}</span></div>` : ''}
   </div>
+
+  ${langBlock}
 
   <div class="sec">Appearance</div>
   <div class="seg">${THEMES.map(([id,label]) => `<button data-theme-set="${id}" class="${currentTheme()===id?'on':''}">${label}</button>`).join('')}</div>
@@ -4476,6 +4486,8 @@ function resetAll(){
 document.addEventListener('click', e => {
   const thEl = e.target.closest('[data-theme-set]');
   if (thEl){ applyTheme(thEl.dataset.themeSet, true); return; }
+  const lgEl = e.target.closest('[data-act="setlang"]');
+  if (lgEl){ if (window.setLang) window.setLang(lgEl.dataset.lang); return; }
   const actEl = e.target.closest('[data-act]');
   /* only a button that names an action is an action; one with an empty data-act
      falls through to the close handling below */
@@ -5068,6 +5080,11 @@ window.__dbg = { get THREE(){return THREE;}, get scene(){return scene;}, get wor
 scrubExcluded();
 /* the account's theme wins over whatever this device last used */
 if (S.theme && S.theme !== document.documentElement.dataset.theme) applyTheme(S.theme, false);
+if (window.bootLang) window.bootLang();
+window.rehlaRerender = function(){
+  try{ render(); }catch(e){}
+  try{ if (sheet && sheet.classList.contains('open')) openSheet(sheet.dataset.kind || 'nav'); }catch(e){}
+};
 initAds();
 render();            /* the board, immediately */
 loadVisits();
