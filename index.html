@@ -565,7 +565,7 @@
   #bgPlayer.mini .minictl button svg{width:19px;height:19px}
   #bgPlayer.mini #bgStart{display:none}
   /* the board's main action, pinned above the mini bar when it is showing */
-  .startbar{position:fixed;left:10px;right:10px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:88;
+  .startbar{position:fixed;left:10px;right:10px;margin:0 auto;max-width:560px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:88;
     height:54px;border-radius:16px;border:0;background:var(--accent);color:#fff;font-size:16px;font-weight:800;
     letter-spacing:-.01em;box-shadow:0 10px 26px rgba(20,60,140,.26);cursor:pointer;font-family:inherit}
   .startbar:active{transform:scale(.99)}
@@ -1413,6 +1413,6 @@
 </div>
 
 
-<script type="module" src="app.js?v=169"></script>
+<script type="module" src="app.js?v=170"></script>
 </body>
 </html>
