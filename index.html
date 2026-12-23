@@ -796,7 +796,10 @@
   #bgBar .bgplay svg{width:22px;height:22px}
   #bgBar .bgsp{font-size:11px;font-weight:800;letter-spacing:-.02em;width:38px}
   #bgBar .grow{flex:1}
-  body.playeron .sheet .content{padding-top:calc(var(--vidh) + 72px)}
+  /* the card owns a slot above the list: the list box starts below it (a margin
+     is outside the scroll box, a padding scrolls away), so a scrolled row never
+     passes behind the video and the card never shifts */
+  body.playeron .sheet .content{margin-top:calc(var(--vidh) + 72px);padding-top:0}
   /* a sheet's own header must stay above the card, so the card drops below it */
   /* a sheet's own header pushes the full player down; the mini bar keeps its own
      place at the bottom, otherwise it lands on top of the first row of the list */
@@ -816,7 +819,7 @@
   #posterPlay svg{width:26px;height:26px;margin-left:3px}
   /* the still thumbnail is what he sees; the frame underneath never shows its own chrome */
   body.posteron #bgPlayer iframe{opacity:0}
-  body.posteron .sheet[data-kind="listen"] .content,body.posteron .sheet[data-kind="player"] .content{padding-top:calc(var(--vidh) + 20px)}
+  body.posteron .sheet[data-kind="listen"] .content,body.posteron .sheet[data-kind="player"] .content{margin-top:calc(var(--vidh) + 72px);padding-top:0}
   body.posteron .panel{top:calc(var(--vidtop) + var(--vidh) + 8px);overflow-y:auto;-webkit-overflow-scrolling:touch;
     overscroll-behavior:contain}
   /* on the flight screen the card starts below the player, never behind it */
@@ -1289,10 +1292,11 @@
     .navdesk{display:flex}
     .brand .bmark{width:20px;height:20px}
     /* docked under the nav, never taller than the window, so the card can never clip */
-    .panel{left:auto;right:28px;bottom:auto;top:calc(74px + env(safe-area-inset-top));transform:none;width:392px;padding:0}
+    /* the card takes the middle of the window, not the right edge */
+    .panel{left:50%;right:auto;bottom:auto;top:calc(74px + env(safe-area-inset-top));transform:translateX(-50%);width:392px;padding:0}
     .panel .card{max-height:calc(100vh - 100px);overflow-y:auto;overscroll-behavior:contain}
     /* the card is centred beside the globe, so the video must not push it down */
-    body.playeron .panel,body.posteron .panel{top:calc(74px + env(safe-area-inset-top));transform:none;overflow:visible}
+    body.playeron .panel,body.posteron .panel{top:calc(74px + env(safe-area-inset-top));transform:translateX(-50%);overflow:visible}
     .card{max-width:none;padding:22px 22px 18px;border-radius:22px}
     .timer{font-size:70px}
     .timer.small{font-size:48px}
@@ -1659,6 +1663,6 @@
 
 <script src="i18n.js?v=5"></script>
 <script src="notify.js?v=1"></script>
-<script type="module" src="app.v223.js"></script>
+<script type="module" src="app.v224.js"></script>
 </body>
 </html>
