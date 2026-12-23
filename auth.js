@@ -42,6 +42,71 @@ export const calendarScope = () => CAL_SCOPE;
    time: the consent happened once, at sign-in */
 let CAL_TOKEN_CACHE = null;
 
+/* Google Identity Services: the mobile route to a calendar token.
+   Safari on iPhone does not reliably hand back a Google access token through the
+   Firebase popup - the popup returns through a different storage partition and
+   the credential arrives empty. GIS is Google's own browser library: it opens
+   Google's consent and hands the access token straight back to the callback, with
+   no Firebase in the middle. It uses the same OAuth client the Firebase Google
+   sign-in already uses, so nothing new has to be enabled on the project. */
+const GIS_SRC = 'https://accounts.google.com/gsi/client';
+const GIS_CLIENT_ID = '543837491408-c4q004bftpjbk7cvj7pamaigm1p4738e.apps.googleusercontent.com';
+let GIS_LOAD = null;
+function loadGIS(){
+  if (window.google && window.google.accounts && window.google.accounts.oauth2) return Promise.resolve();
+  if (GIS_LOAD) return GIS_LOAD;
+  GIS_LOAD = new Promise((res, rej) => {
+    const done = ok => { if (ok) res(); else { GIS_LOAD = null; rej(new Error('gis-load-failed')); } };
+    const s = document.createElement('script');
+    s.src = GIS_SRC; s.async = true; s.defer = true;
+    s.onload = () => done(!!(window.google && window.google.accounts && window.google.accounts.oauth2));
+    s.onerror = () => done(false);
+    document.head.appendChild(s);
+    setTimeout(() => done(!!(window.google && window.google.accounts && window.google.accounts.oauth2)), 10000);
+  });
+  return GIS_LOAD;
+}
+/* every failure names its own stage, so a screenshot of the section says which
+   step broke instead of only "no token" */
+export async function calendarTokenGIS(){
+  await loadGIS();                       /* throws gis-load-failed */
+  return new Promise((resolve, reject) => {
+    let done = false;
+    const finish = (err, tok) => { if (done) return; done = true; err ? reject(new Error(err)) : resolve(tok); };
+    let client = null;
+    try{
+      client = window.google.accounts.oauth2.initTokenClient({
+        client_id: GIS_CLIENT_ID,
+        scope: CAL_SCOPE,
+        include_granted_scopes: true,
+        callback: resp => {
+          if (!resp) return finish('gis-no-token');
+          const e = String(resp.error || '');
+          if (e === 'access_denied' || e === 'popup_closed' || e === 'user_cancel') return finish('gis-closed');
+          if (e) return finish('gis-error-' + e.slice(0, 30));
+          if (!resp.access_token) return finish('gis-no-token');
+          finish(null, resp.access_token);
+        },
+        error_callback: err => {
+          const t = String((err && err.type) || '');
+          if (/popup_closed|popup_failed|access_denied/i.test(t)) return finish(/popup_closed|access_denied/i.test(t) ? 'gis-closed' : 'gis-blocked');
+          finish('gis-error-' + (t || 'unknown').slice(0, 30));
+        }
+      });
+      client.requestAccessToken({ prompt: 'consent' });
+    }catch(e){ finish('gis-load-failed'); }
+  });
+}
+/* does this token actually carry the calendar? asked of Google, not assumed */
+async function tokenHasCalendar(token){
+  try{
+    const r = await fetch('https://oauth2.googleapis.com/tokeninfo?access_token=' + encodeURIComponent(token));
+    if (!r.ok) return false;
+    const j = await r.json();
+    return String(j.scope || '').indexOf('calendar') !== -1;
+  }catch(e){ return true; }   /* cannot tell: let the Calendar API decide */
+}
+
 export async function connectCalendar(){
   init();
   if (!current) throw new Error('sign-in-needed');
@@ -57,7 +122,18 @@ export async function connectCalendar(){
      never be able to stop a calendar read. This way the popup still hands back
      the Google access token - the calendar only ever needs that token - and his
      signed-in session is not touched at all. */
-  let token = '', second = null;
+  /* first route: Google's own library, which is the one that works on iPhone */
+  let token = '', gisCode = '';
+  try{
+    token = await calendarTokenGIS();
+    if (token && !(await tokenHasCalendar(token))){ gisCode = 'gis-no-scope'; token = ''; }
+  }catch(e){ gisCode = String((e && (e.code || e.message)) || 'gis-error'); }
+  if (token){ CAL_TOKEN_CACHE = token; return token; }
+  /* he closed Google's window himself: his decision, not a failure to work around */
+  if (/gis-closed/.test(gisCode)) throw new Error('gis-closed');
+  /* second route: the Firebase popup on a throwaway instance (Android Chrome and
+     desktop), kept exactly as it was */
+  let second = null;
   try{
     second = initializeApp(CFG, 'calread' + Date.now().toString(36));
     const auth2 = initializeAuth(second, { persistence: inMemoryPersistence });
@@ -85,7 +161,12 @@ export async function connectCalendar(){
   }finally{
     if (second){ try{ await deleteApp(second); }catch(e){} }
   }
-  if (!token) throw new Error('no-token');
+  if (!token){
+    /* say the most useful stage: a granted-but-scopeless token is not the same
+       problem as nothing coming back at all */
+    if (gisCode && gisCode !== 'gis-load-failed') throw new Error(gisCode);
+    throw new Error('no-token');
+  }
   CAL_TOKEN_CACHE = token;
   return token;
 }
