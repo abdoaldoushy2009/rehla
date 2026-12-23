@@ -3,8 +3,9 @@
    web app); it is not a secret and grants nothing on its own. Access is limited by
    the Firestore rules, which only ever let a signed-in user read and write their
    own record. Passwords are held by Firebase Authentication, never by this app. */
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
-import { getAuth, GoogleAuthProvider, signInWithPopup, linkWithPopup, signInWithEmailAndPassword,
+import { initializeApp, deleteApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
+import { getAuth, initializeAuth, inMemoryPersistence, GoogleAuthProvider, signInWithPopup, linkWithPopup,
+         signInWithEmailAndPassword,
          createUserWithEmailAndPassword, onAuthStateChanged, signOut,
          sendPasswordResetEmail, setPersistence,
          browserLocalPersistence } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
@@ -49,9 +50,41 @@ export async function connectCalendar(){
   provider.addScope(CAL_SCOPE);
   /* consent, not select_account: Google must show the calendar line itself */
   provider.setCustomParameters({ prompt: 'consent' });
-  const r = await linkWithPopup(current, provider);
-  const cred = GoogleAuthProvider.credentialFromResult(r);
-  const token = cred && cred.accessToken;
+  /* The consent runs on a throwaway auth instance, never on his session.
+     Linking the Google provider to his account is what failed with
+     auth/credential-already-in-use once a second Firebase user existed for the
+     same Google account, and a bookkeeping collision on the account side must
+     never be able to stop a calendar read. This way the popup still hands back
+     the Google access token - the calendar only ever needs that token - and his
+     signed-in session is not touched at all. */
+  let token = '', second = null;
+  try{
+    second = initializeApp(CFG, 'calread' + Date.now().toString(36));
+    const auth2 = initializeAuth(second, { persistence: inMemoryPersistence });
+    const r = await signInWithPopup(auth2, provider);
+    const cred = GoogleAuthProvider.credentialFromResult(r);
+    token = (cred && cred.accessToken) || '';
+    try{ await signOut(auth2); }catch(e){ /* the token outlives the throwaway session */ }
+  }catch(e){
+    const code = String((e && (e.code || e.message)) || '');
+    /* he closed the window: that is his decision, not a failure to work around */
+    if (/popup-closed-by-user|cancelled-popup-request/i.test(code)) throw e;
+    /* second route, for accounts with no duplicate: link the provider, which
+       hands back the same access token */
+    try{
+      const r2 = await linkWithPopup(current, provider);
+      const c2 = GoogleAuthProvider.credentialFromResult(r2);
+      token = (c2 && c2.accessToken) || token;
+    }catch(e2){
+      const code2 = String((e2 && (e2.code || e2.message)) || '');
+      /* a duplicate account is a non-fatal condition: if any token came back we
+         keep it and read the calendar; only a real absence of a token fails */
+      if (!token && !/credential-already-in-use|provider-already-linked|email-already-in-use/i.test(code2)) throw e2;
+      if (!token) throw new Error('no-token');
+    }
+  }finally{
+    if (second){ try{ await deleteApp(second); }catch(e){} }
+  }
   if (!token) throw new Error('no-token');
   CAL_TOKEN_CACHE = token;
   return token;
