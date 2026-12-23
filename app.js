@@ -2363,6 +2363,15 @@ function duelRun(days){
   while (guard++ < 400 && set.has(dayKey(d))){ n++; d.setDate(d.getDate() - 1); }
   return n;
 }
+function flyMineMs(d){
+  let ms = d.mineMs || 0;
+  const a = S.active;
+  if (a && a.id === d.cid && a.running){
+    const el = Date.now() - (a.startedAt || Date.now());
+    ms += Math.max(0, el);
+  }
+  return ms;
+}
 function duelStatus(d){
   if (d.state === 'pending') return 'Waiting for them to take it up';
   if (d.kind === 'streak') return duelRun(duelDaysBoth(d)) + '-day shared streak';
@@ -2379,16 +2388,37 @@ function crewHTML(){
     const mine = duelFor(m.id);
     const shared = mine.find(x => x.kind === 'streak');
     const chal = mine.find(x => x.kind === 'challenge');
+    const fly = mine.find(x => x.kind === 'fly');
     return `<div class="duelrow">
       <span class="crewdot" style="background:${m.color}"></span>
       <div class="grow"><div class="nm">${m.name}</div>
         <div class="meta">${shared ? duelStatus(shared) : 'No streak yet'}${chal ? ' · ' + duelStatus(chal) : ''}</div></div>
       ${shared ? '' : `<button class="btn ghost sm" data-act="duelstreak" data-id="${m.id}">Streak</button>`}
       ${chal ? '' : `<button class="btn ghost sm" data-act="duelchal" data-id="${m.id}">Challenge</button>`}
+      ${fly ? '' : `<button class="btn ghost sm" data-act="duelfly" data-id="${m.id}">Fly</button>`}
+    </div>`;
+  };
+  const flyCard = d => {
+    const m = crewList().find(x => x.id === d.who) || { name: 'Someone', color: '#999' };
+    const c = byId.get(d.cid);
+    const name = c ? (c.en || c.id) : 'a flight';
+    const mine = flyMineMs(d), theirs = d.theirsMs || 0;
+    const pct = ms => Math.min(100, Math.round(ms / Math.max(1, d.target) * 100));
+    const ahead = mine === theirs ? 'level' : (mine > theirs ? 'you are ahead' : m.name + ' is ahead');
+    return `<div class="duelcard">
+      <div class="duelhead"><b>Flying with ${m.name}</b><span class="duelstate${d.state === 'live' ? ' on' : ''}">${d.state === 'pending' ? 'pending' : 'live'}</span></div>
+      <div class="formula">${name} · ${fmtDur(Math.round(d.target / 60000))} · ${ahead}</div>
+      <div class="flybars">
+        <div class="flyrow"><span>You</span><div class="flytr"><i style="width:${pct(mine)}%"></i></div><b>${Math.round(mine / 60000)}m</b></div>
+        <div class="flyrow"><span>${m.name}</span><div class="flytr"><i style="width:${pct(theirs)}%"></i></div><b>${Math.round(theirs / 60000)}m</b></div>
+      </div>
+      <button class="bbtn" data-act="flystart" data-id="${d.id}">Fly it now</button>
+      <button class="bbtn ghost" data-act="flytheirs" data-id="${d.id}">Mark 10 min for ${m.name}</button>
     </div>`;
   };
   const live = duels.map(d => {
     const m = crewList().find(x => x.id === d.who) || { name: 'Someone', color: '#999' };
+    if (d.kind === 'fly') return flyCard(d);
     const both = duelDaysBoth(d);
     const ticked = !!(d.theirs || {})[todayK];
     return `<div class="duelcard">
@@ -2397,7 +2427,7 @@ function crewHTML(){
       <div class="formula">${duelStatus(d)}</div>
       ${d.kind === 'streak'
         ? `<div class="formula dim">${both.length} day${both.length === 1 ? '' : 's'} studied by both · you ${duelMyDays().length}, them ${Object.keys(d.theirs || {}).length}</div>
-           <button class="bbtn${ticked ? ' ghost' : ''}" data-act="dueltheirs" data-id="${d.id}" aria-pressed="${ticked ? 'true' : 'false'}">${ticked ? m.name + ' studied today ✓' : m.name + ' studied today'}</button>`
+           <button class="bbtn${ticked ? '' : ' ghost'}" data-act="dueltheirs" data-id="${d.id}" aria-pressed="${ticked ? 'true' : 'false'}">${ticked ? m.name + ' studied today ✓' : m.name + ' studied today'}</button>`
         : `<div class="formula dim">${d.state === 'pending' ? 'Sent · not taken up yet' : 'Both sides tick their own days here'}</div>
            ${d.state === 'pending' ? `<button class="bbtn" data-act="duelaccept" data-id="${d.id}">They took it up</button>` : ''}`}
     </div>`;
@@ -2415,7 +2445,7 @@ function crewHTML(){
       <button class="btn sunset block" data-act="daily" style="margin-top:16px">Fly it now</button>`
       : `<div class="crewline">Every country you can reach is already landed, so there is no challenge left today.</div>`}
   </div>
-  <div class="sec">Streak or challenge someone</div>
+  <div class="sec">Streak, challenge or fly with someone</div>
   ${people.length ? `<div class="duellist">${people.map(row).join('')}</div>`
     : `<div class="empty inline">Add someone below, then you can start a streak with them or send them a challenge.</div>`}
   ${live ? `<div class="sec">Going on</div>${live}` : ''}
@@ -3859,7 +3889,7 @@ function accountHTML(){
   const joined = (u.metadata && u.metadata.creationTime)
     ? new Date(u.metadata.creationTime) : null;
   const joinedTxt = joined ? dateShort(joined.getTime()) : '—';
-  const themeLabel = ({light:'Light', dark:'Dark', lightglass:'Light glass', glass:'Dark glass'})[currentTheme()] || 'Light';
+  const themeLabel = ({auto:'Auto', light:'Light', dark:'Dark', lightglass:'Light glass', glass:'Dark glass'})[document.documentElement.dataset.themePref || 'auto'] || 'Auto';
 
   const chip = c => `<button class="hchip" data-act="hopedel" data-id="${c.id}" title="Remove">
       ${c.en}<span class="hx">×</span></button>`;
@@ -4142,7 +4172,7 @@ function profileHTML(){
   const nm = profileName();
   const hours = Math.floor(totalMs() / 3600000);
   const countries = Object.keys(S.landed).length;
-  const themeLabel = ({light:'Light', dark:'Dark', lightglass:'Light glass', glass:'Dark glass'})[currentTheme()] || 'Light';
+  const themeLabel = ({auto:'Auto', light:'Light', dark:'Dark', lightglass:'Light glass', glass:'Dark glass'})[document.documentElement.dataset.themePref || 'auto'] || 'Auto';
   const mins = Math.round(totalMs() / 60000);
   const st = streakInfo();
   const longest = (S.sessions || []).reduce((m, x) => Math.max(m, x.ms || 0), 0);
@@ -4284,6 +4314,24 @@ document.addEventListener('click', e => {
         who: id, state: a === 'duelstreak' ? 'live' : 'pending', theirs: {}, mine: 0,
         target: a === 'duelstreak' ? 0 : 20 * 60000, at: Date.now() };
       duelList().push(d); save(); openSheet('crew'); return;
+    }
+    if (a === 'duelfly'){
+      const id = actEl.dataset.id;
+      const c = sel || dailyGet() || (C.length ? C[0] : null);
+      const d = { id: 'd' + Date.now().toString(36), kind: 'fly', who: id, state: 'live',
+        cid: c ? c.id : null, target: c ? Math.max(1, (c.mins || 25)) * 60000 : 25 * 60000,
+        mineMs: 0, theirsMs: 0, at: Date.now() };
+      duelList().push(d); save(); openSheet('crew'); return;
+    }
+    if (a === 'flystart'){
+      const d = duelList().find(x => x.id === actEl.dataset.id);
+      if (d && d.cid){ closeSheet(); sel = byId.get(d.cid) || null; if (sel) beginFlight(sel.id); }
+      return;
+    }
+    if (a === 'flytheirs'){
+      const d = duelList().find(x => x.id === actEl.dataset.id);
+      if (d){ d.theirsMs = (d.theirsMs || 0) + 10 * 60000; save(); openSheet('crew'); }
+      return;
     }
     if (a === 'dueltheirs'){
       const d = duelList().find(x => x.id === actEl.dataset.id);
@@ -4757,11 +4805,19 @@ for (const b of document.querySelectorAll('[data-nav]')){
 }
 
 /* ============ themes ============ */
-const THEMES = [['light','Light'],['dark','Dark'],['lightglass','Light glass'],['glass','Dark glass']];
+const THEMES = [['auto','Auto'],['light','Light'],['dark','Dark'],['lightglass','Light glass'],['glass','Dark glass']];
+/* Auto follows the phone: dark after sunset if that is what the phone is set to.
+   Every other choice is his, and it sticks. */
+const prefersDark = () => !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+const themePref = () => { try { return localStorage.getItem('rehla.theme') || 'auto'; } catch(e){ return 'auto'; } };
+const resolveTheme = n => n === 'auto' ? (prefersDark() ? 'dark' : 'light') : n;
 function currentTheme(){ return document.documentElement.dataset.theme || 'light'; }
 function applyTheme(name, persist){
-  if (!THEMES.some(t => t[0] === name)) name = 'light';
-  document.documentElement.dataset.theme = name;
+  if (!THEMES.some(t => t[0] === name)) name = 'auto';
+  const real = resolveTheme(name);
+  document.documentElement.dataset.theme = real;
+  document.documentElement.dataset.themePref = name;
+  if (real !== name) name = real;   /* the tokens read data-theme */
   if (persist){
     try { localStorage.setItem('rehla.theme', name); } catch(e){}
     S.theme = name; save();          /* the theme belongs to the account too */
@@ -4773,7 +4829,15 @@ function applyTheme(name, persist){
   try { if (starMat) starMat.color.set(TK.star); } catch(e){}
   scheduleDraw();
   const segs = document.querySelectorAll('[data-theme-set]');
-  segs.forEach(b => b.classList.toggle('on', b.dataset.themeSet === name));
+  const pref = document.documentElement.dataset.themePref || name;
+  segs.forEach(b => b.classList.toggle('on', b.dataset.themeSet === pref));
+}
+if (window.matchMedia){
+  try {
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+      if (themePref() === 'auto') applyTheme('auto', false);
+    });
+  } catch(e){}
 }
 
 /* ============ boot ============

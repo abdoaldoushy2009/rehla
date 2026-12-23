@@ -16,7 +16,8 @@
     var t = null;
     try { t = localStorage.getItem('rehla.theme'); } catch(e){}
     /* Light is the theme he picked; Glass and Dark stay switchable in the menu */
-    if (t !== 'glass' && t !== 'lightglass' && t !== 'dark' && t !== 'light') t = 'light';
+    if (t !== 'glass' && t !== 'lightglass' && t !== 'dark' && t !== 'light' && t !== 'auto') t = 'auto';
+    if (t === 'auto') t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
     document.documentElement.dataset.theme = t;
   })();
 </script>
@@ -616,6 +617,11 @@
     background:var(--fill-1);border-radius:999px;padding:4px 8px}
   .duelstate.on{color:#0a7f4b;background:rgba(10,127,75,.12)}
   .duelcard .bbtn{margin-top:10px;width:100%}
+  .flybars{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+  .flyrow{display:grid;grid-template-columns:64px 1fr 44px;gap:8px;align-items:center;font-size:12px;font-weight:600;color:var(--label-2)}
+  .flyrow b{text-align:right;font-size:12px;font-weight:800;color:var(--label)}
+  .flytr{height:8px;border-radius:999px;background:var(--fill-1);overflow:hidden}
+  .flytr i{display:block;height:100%;background:var(--accent);border-radius:999px}
   .crewhero .formula,.duelcard .formula{text-align:left}
   .duelcard .formula.dim{color:var(--label-3)}
   #bgBar{height:52px;padding:0 8px;display:flex;align-items:center;gap:2px;position:relative}
@@ -1407,6 +1413,6 @@
 </div>
 
 
-<script type="module" src="app.js?v=168"></script>
+<script type="module" src="app.js?v=169"></script>
 </body>
 </html>
