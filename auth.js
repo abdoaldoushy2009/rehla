@@ -372,6 +372,10 @@ export async function signInGoogle(){
     }
   }catch(e){ /* the profile still works without it */ }
   LAST_SIGNIN = { at: Date.now(), extra, classes,
+                  /* the photo Google gives, from whichever source answered: the
+                     userinfo call, or the Firebase user's own photoURL */
+                  photo: (extra && extra.picture) || (r.user && r.user.photoURL) || '',
+                  name: (extra && extra.name) || (r.user && r.user.displayName) || '',
                   calendar: !!(calOk && calAsked),
                   refused: !!calRefused || !calAsked,
                   diag: LAST_CAL };
