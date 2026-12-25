@@ -1,0 +1,27 @@
+name: diag
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  who:
+    runs-on: ubuntu-latest
+    steps:
+      - name: identify the service account (no key material printed)
+        env:
+          FCM_SERVICE_ACCOUNT: ${{ secrets.FCM_SERVICE_ACCOUNT }}
+        run: |
+          node -e '
+            const s = process.env.FCM_SERVICE_ACCOUNT || "";
+            if (!s) { console.log("SECRET_EMPTY"); process.exit(0); }
+            let c;
+            try { c = JSON.parse(s); } catch (e) { console.log("SECRET_NOT_JSON"); process.exit(0); }
+            console.log("SECRET_PRESENT length=" + s.length);
+            console.log("type=" + (c.type || ""));
+            console.log("project_id=" + (c.project_id || ""));
+            console.log("client_email=" + (c.client_email || ""));
+            console.log("has_private_key=" + (!!c.private_key));
+          '
